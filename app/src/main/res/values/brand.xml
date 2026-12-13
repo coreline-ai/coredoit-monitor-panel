@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name" translatable="false">Coredoit Panel</string>
+    <string name="brand_site" translatable="false">coredoit.com</string>
+    <string name="overlay_name">%1$s · 플로팅 모니터</string>
+    <string name="battery_session">%1$s · 배터리 측정 중</string>
+    <string name="battery_notice">%1$s · 배터리</string>
+    <string name="panel_brightness">%1$s 밝기</string>
+    <string name="lock_disable">Android 기기 관리자 설정에서 %1$s 권한을 해제하세요.</string>
+    <color name="coredoit_yellow">#FFD400</color>
+    <color name="coredoit_canvas">#0D0F12</color>
+</resources>
