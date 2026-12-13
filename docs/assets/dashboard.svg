@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 504" width="750" height="315" role="img" aria-labelledby="title desc">
+  <title id="title">Coredoit Panel · 태블릿 대시보드 예시</title>
+  <desc id="desc">배터리, 메모리, 저장공간, CPU, GPU 클럭과 네트워크를 표시하는 여섯 개의 카드. 모두 예시 데이터입니다.</desc>
+  <style>
+    text { fill: #f7f7f4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans KR', sans-serif; font-weight: 600 }
+    .card { fill: #191c22; stroke: #303338 }
+    .label { font-size: 21px }
+    .value { font-size: 42px; font-weight: 700 }
+    .unit { font-size: 21px }
+    .hint { font-size: 16px; fill: #acb3c2; font-weight: 500 }
+    .mint { fill: #61e6bf } .blue { fill: #6ab8ff } .purple { fill: #b89afd }
+    .orange { fill: #ffb472 } .rose { fill: #ff899e }
+    .ring { fill: none; stroke-width: 11; stroke-linecap: round }
+    .track { stroke: #30343d }
+    .plot { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round }
+  </style>
+  <rect width="1200" height="504" rx="28" fill="#0d0f12"/>
+  <g transform="translate(28 19) scale(.65)">
+    <rect width="64" height="64" rx="14" fill="#ffd400"/>
+    <path d="M18 32a14 14 0 0 1 14-14h14v10H32a4 4 0 0 0 0 8h14v10H32A14 14 0 0 1 18 32Z" fill="#111"/>
+  </g>
+  <text x="84" y="49" font-size="28">Coredoit Panel</text>
+  <circle cx="936" cy="40" r="5" fill="#ffd400"/>
+  <text x="952" y="46" font-size="16" style="fill:#ffd400">미리보기</text>
+  <text x="1169" y="49" text-anchor="end" font-size="26">14:32:00</text>
+
+  <g transform="translate(26 80)">
+    <rect class="card" width="372" height="200" rx="22"/>
+    <text class="label" x="23" y="37">배터리</text>
+    <text class="hint" x="348" y="36" text-anchor="end">충전 중</text>
+    <path class="ring track" d="M125 151 A71 71 0 1 1 247 151"/>
+    <path class="ring" stroke="#61e6bf" stroke-dasharray="244 400" d="M125 151 A71 71 0 1 1 247 151"/>
+    <text x="186" y="129" text-anchor="middle" class="value">82<tspan class="unit mint"> %</tspan></text>
+    <text class="hint" x="186" y="180" text-anchor="middle">31.2 °C</text>
+  </g>
+  <g transform="translate(414 80)">
+    <rect class="card" width="372" height="200" rx="22"/>
+    <text class="label" x="23" y="37">메모리</text>
+    <text class="hint" x="348" y="36" text-anchor="end">RAM</text>
+    <path class="ring track" d="M125 151 A71 71 0 1 1 247 151"/>
+    <path class="ring" stroke="#6ab8ff" stroke-dasharray="126 400" d="M125 151 A71 71 0 1 1 247 151"/>
+    <text x="186" y="129" text-anchor="middle" class="value">42<tspan class="unit blue"> %</tspan></text>
+    <text class="hint" x="186" y="180" text-anchor="middle">3.4 / 8.0 GB</text>
+  </g>
+  <g transform="translate(802 80)">
+    <rect class="card" width="372" height="200" rx="22"/>
+    <text class="label" x="23" y="37">저장공간</text>
+    <text class="hint" x="348" y="36" text-anchor="end">사용 중</text>
+    <path class="ring track" d="M125 151 A71 71 0 1 1 247 151"/>
+    <path class="ring" stroke="#b89afd" stroke-dasharray="183 400" d="M125 151 A71 71 0 1 1 247 151"/>
+    <text x="186" y="129" text-anchor="middle" class="value">61<tspan class="unit purple"> %</tspan></text>
+    <text class="hint" x="186" y="180" text-anchor="middle">78.1 / 128 GB</text>
+  </g>
+
+  <g transform="translate(26 296)">
+    <rect class="card" width="372" height="182" rx="22"/>
+    <text class="label" x="23" y="37">CPU 사용률</text>
+    <text class="hint" x="348" y="36" text-anchor="end">추정</text>
+    <text class="value orange" x="23" y="88">28<tspan class="unit"> %</tspan></text>
+    <text class="hint" x="348" y="84" text-anchor="end">8코어 평균</text>
+    <path d="M23 109H348 M23 134H348 M23 159H348" stroke="#30343d"/>
+    <path class="plot" stroke="#ffb472" d="M23 151L45 140L63 144L82 116L99 138L113 134L127 145L149 143L161 124L183 130L201 147L219 135L239 139L258 109L274 131L297 141L315 139L334 145L348 143"/>
+    <circle class="orange" cx="348" cy="143" r="5"/>
+  </g>
+  <g transform="translate(414 296)">
+    <rect class="card" width="372" height="182" rx="22"/>
+    <text class="label" x="23" y="37">GPU 클럭</text>
+    <text class="hint" x="348" y="36" text-anchor="end">클럭만 표시</text>
+    <text class="value rose" x="23" y="88">320<tspan class="unit"> MHz</tspan></text>
+    <path d="M23 109H348 M23 134H348 M23 159H348" stroke="#30343d"/>
+    <path class="plot" stroke="#ff899e" d="M23 143H51V130H87V143H135V110H177V125H210V143H267V121H298V143H348"/>
+    <circle class="rose" cx="348" cy="143" r="5"/>
+  </g>
+  <g transform="translate(802 296)">
+    <rect class="card" width="372" height="182" rx="22"/>
+    <text class="label" x="23" y="37">네트워크</text>
+    <text class="hint" x="348" y="36" text-anchor="end">Wi-Fi</text>
+    <text class="mint" x="23" y="82" font-size="25">↓ 2.4 MB/s</text>
+    <text class="blue" x="348" y="82" font-size="25" text-anchor="end">↑ 84 KB/s</text>
+    <path d="M23 109H348 M23 134H348 M23 159H348" stroke="#30343d"/>
+    <path class="plot" stroke="#61e6bf" d="M23 140L49 129L67 139L82 118L100 111L123 134L148 132L171 117L206 138L226 132L246 133L263 111L284 118L310 122L331 112L348 127"/>
+    <path class="plot" stroke="#6ab8ff" d="M23 155L54 151L78 154L101 142L134 153L156 151L183 153L216 149L238 155L266 149L291 153L323 140L348 154"/>
+    <circle class="mint" cx="348" cy="127" r="5"/>
+    <circle class="blue" cx="348" cy="154" r="5"/>
+  </g>
+</svg>
