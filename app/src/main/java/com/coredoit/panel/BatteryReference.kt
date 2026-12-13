@@ -1,6 +1,7 @@
 package com.coredoit.panel
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -15,9 +16,10 @@ import androidx.compose.ui.unit.dp
 // A locally entered, dated reference, never a live reading or a health sample.
 internal data class BatteryReference(val design:Int?, val reported:Int?,val cycles:Int?,val recordedAt:Long) {
     fun save(ctx:Context) {
-        ctx.getSharedPreferences("battery-reference",Context.MODE_PRIVATE).edit()
-            .putInt("design",design ?: -1).putInt("full",reported ?: -1)
-            .putInt("cycles",cycles ?: -1).putLong("recorded",recordedAt).apply()
+        ctx.getSharedPreferences("battery-reference",Context.MODE_PRIVATE).edit {
+            putInt("design",design ?: -1).putInt("full",reported ?: -1)
+            .putInt("cycles",cycles ?: -1).putLong("recorded",recordedAt)
+        }
     }
     companion object {
         val empty=BatteryReference(null,null,null,0)

@@ -1,6 +1,7 @@
 package com.coredoit.panel
 
 import android.content.Context
+import androidx.core.content.edit
 import android.content.SharedPreferences
 import kotlin.math.roundToInt
 
@@ -27,8 +28,10 @@ internal data class OverlayConfig(
     }
 
     fun save(prefs: SharedPreferences) {
-        prefs.edit().putStringSet("fields",fields.map { it.name }.toSet())
-            .putInt("opacity",opacity).putInt("font",font).putInt("interval",interval).apply()
+        prefs.edit {
+            putStringSet("fields",fields.map { it.name }.toSet())
+            .putInt("opacity",opacity).putInt("font",font).putInt("interval",interval)
+        }
     }
     companion object {
         fun load(prefs: SharedPreferences): OverlayConfig {

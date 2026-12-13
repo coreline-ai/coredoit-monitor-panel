@@ -69,6 +69,17 @@ import android.view.KeyEvent
                 listOf(1 to "실시간",60 to "1시간",1440 to "24시간").forEach { (n,label)->Choice(label,on=n==span){span=n} }
             }
         }
+        if (series.none { it.second != null }) {
+            Spacer(Modifier.weight(1f))
+            Txt(when {
+                d.uptime == 0L -> "표본을 수집하고 있습니다."
+                span != 1 -> "이 기간에 기록된 값이 없습니다."
+                heat -> "배터리 온도 값을 읽을 수 없습니다."
+                else -> "배터리 잔량을 읽을 수 없습니다."
+            },14,p.muted,lines=2)
+            Spacer(Modifier.weight(1f))
+            return@Plate
+        }
         Graph(listOf(Trace(series,color)),d.time,span*MINUTE,Modifier.fillMaxWidth().weight(1f).padding(vertical=8.dp),if(span==1)15_000 else 90_000,minValue,maxValue)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
             Txt(when(span){60->"1시간 전";1440->"24시간 전";else->"1분 전"},12,p.muted)
@@ -122,8 +133,8 @@ import android.view.KeyEvent
                 PairRow({m->
                     Section("전원 상태",Icons.Rounded.BatteryChargingFull,m){
                         Info("상태",a.source)
-                        Info("배터리 온도",temp(a.temp))
-                        Info("전압",a.voltage?.let{"$it mV"} ?: "—")
+                        a.temp?.let { Info("배터리 온도",temp(it)) }
+                        a.voltage?.let { Info("전압","$it mV") }
                         a.current?.let { Info("전류","$it mA") }
                         if(a.current!=null&&a.voltage!=null) Info("전력 · 추정",decimal(abs(a.current.toDouble())*a.voltage/1e6)+" W")
                         a.untilFull?.let {Info("충전 완료까지",duration(it))}

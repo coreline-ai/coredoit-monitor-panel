@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.*
+import androidx.core.content.edit
 import androidx.lifecycle.*
 import androidx.room.Room
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,12 +45,16 @@ class MainActivity: ComponentActivity() {
         // Keep the native controls visible. Insets are applied once at the root.
         WindowCompat.getInsetsController(window,window.decorView).show(WindowInsetsCompat.Type.systemBars())
         if (savedInstanceState==null && intent.hasCategory(Intent.CATEGORY_HOME)) homeEvent.intValue++
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { model.scans.foreground() }
+        }
         setContent { Panel(model) }
     }
     // Optional read-only snapshot of the in-memory window, not a monitoring
     // service. Only counts; no file, log or app identifiers are recorded.
     override fun dump(prefix: String, fd: java.io.FileDescriptor?, writer: java.io.PrintWriter, args: Array<out String>?) {
         super.dump(prefix,fd,writer,args)
+        writer.println(prefix + model.scans.report.value.diagnostic())
         val data = model.live.value
         val valid = data.series.filter {
             it.perf.cpuLoad != null && (it.perf.gpuMHz != null || it.perf.gpuLoad != null)
@@ -61,6 +66,10 @@ class MainActivity: ComponentActivity() {
         val longestRun = longestBatteryRunMs(data.series.map {
             it.uptime to (it.onBattery && it.perf.cpuLoad!=null && (it.perf.gpuMHz!=null || it.perf.gpuLoad!=null))
         },effectiveInterval)
+        val run=data.unplugged
+        writer.println(prefix + "CoredoitUnplugged valid=" + run.valid + " longestMs=" + run.longestMs +
+            " gaps=" + run.breaks + " connectedAgain=" + run.connectedAgain +
+            " cpuRange=" + run.minCpu + ".." + run.maxCpu)
         val last = data.now.perf
         writer.println(prefix + "CoredoitPanelPerf samples=" + valid.size + " onBattery=" + battery.size +
             " batterySpanMs=" + longestRun + " batteryCpuRange=" + loads.minOrNull() + ".." + loads.maxOrNull() +
@@ -76,6 +85,16 @@ class MainActivity: ComponentActivity() {
     }
 }
 class PanelModel(app: android.app.Application): AndroidViewModel(app) {
+    private val setup=app.getSharedPreferences("analysis-setup", Context.MODE_PRIVATE)
+    val firstSetup get()=!setup.getBoolean("seen",false)
+    fun finishSetup() { if(firstSetup) setup.edit { putBoolean("seen",true) } }
+    internal val scans=ScanSession(setup.getInt("minutes",0),android.os.SystemClock::elapsedRealtime,
+        { app.analysisAccessKey() }) { emit -> runFullScan(app,emit) }
+    fun scanInterval(minutes:Int) {
+        if(minutes !in scanPeriods) return
+        setup.edit { putInt("minutes",minutes) }
+        scans.changePeriod(minutes)
+    }
     private val db=Room.databaseBuilder(app,LogDB::class.java,"history.db").build()
     val sensors = Sensors(app,db.samples())
     val options=app.preferences().stateIn(viewModelScope,SharingStarted.Eagerly,null)

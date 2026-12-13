@@ -31,10 +31,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.*
 import java.util.ArrayDeque
 
-@Composable fun DeviceInsights(s: BoardState) {
-    PairRow({ m -> StoragePanel(s,m) },{ m -> AppUsagePanel(m) })
-}
-
 internal fun storageSize(bytes: Long): String = when {
     bytes < 0 -> "—"
     bytes >= 1_000_000_000 -> bytesGB(bytes)+" GB"
@@ -62,11 +58,11 @@ internal class SizeTally {
     }
 }
 
-private data class MediaAccess(val images: Boolean,val movies: Boolean,val audio: Boolean,val partial: Boolean) {
+internal data class MediaAccess(val images: Boolean,val movies: Boolean,val audio: Boolean,val partial: Boolean) {
     val fullVisual get() = images && movies
     val any get() = images || movies || audio || partial
 }
-private fun Context.mediaAccess(): MediaAccess {
+internal fun Context.mediaAccess(): MediaAccess {
     fun allowed(name: String) = checkSelfPermission(name)==PackageManager.PERMISSION_GRANTED
     if (Build.VERSION.SDK_INT<33) {
         val read=allowed(permission.READ_EXTERNAL_STORAGE)
@@ -191,7 +187,7 @@ private suspend fun sumTree(ctx: Context,tree: Uri): String {
     result?.let { Info("선택한 폴더",it,color=p.accent) }
 }
 
-@Composable private fun StoragePanel(s: BoardState,modifier: Modifier) {
+@Composable internal fun StoragePanel(s: BoardState,modifier: Modifier) {
     val ctx=LocalContext.current
     val owner=LocalLifecycleOwner.current
     var refresh by remember { mutableIntStateOf(0) }
@@ -209,11 +205,11 @@ private suspend fun sumTree(ctx: Context,tree: Uri): String {
     }
     val access=report.access
     val d=s.data
-    Section("저장공간 분석",Icons.Rounded.Storage,modifier) {
+    Section("미디어별 용량",Icons.Rounded.Storage,modifier) {
         Info("사용 가능",if(d.storage>0) storageSize(d.free)+" / "+storageSize(d.storage) else "—")
         Usage(d.storagePercent,tint(purple))
         if(report.checking) Txt("크기 확인 중…",14,p.muted)
-        else if (!access.any) Txt("권한을 허용하면 사진·영상·오디오와 다운로드의 크기를 기기 안에서 합산합니다. 파일 내용은 읽거나 변경하지 않습니다.",14,p.muted,lines=4)
+        else if (!access.any) Txt("이 요약은 미디어 크기만 확인합니다. 파일 분석에서 중복 비교를 직접 시작할 때만 내용을 읽습니다.",14,p.muted,lines=4)
         else {
             report.rows.forEach { (title,value) -> Info(title,value) }
             Txt("기본 저장소에서 접근 가능한 항목만 표시합니다. 다운로드는 위 분류와 겹치며, 문서 등은 누락될 수 있습니다.",13,p.muted,lines=4)

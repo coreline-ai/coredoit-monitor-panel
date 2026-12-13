@@ -79,6 +79,8 @@ import androidx.compose.runtime.saveable.Saver
         dismissButton={TextButton(onClick={erase=false;pending=null}){Text("취소")}})
     ScrollBody {
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Choice("초기 설정 · 권한",icon=Page.Setup.icon){s.goto(Page.Setup)}
+            Choice("개발자 진단",icon=Page.Diagnostics.icon){s.goto(Page.Diagnostics)}
             Choice("자동화 · 배터리 알림",icon=Page.Auto.icon){s.goto(Page.Auto)}
             Choice("런처 설정",icon=Page.Launcher.icon){s.goto(Page.Launcher)}
             Choice("저장공간 · 앱 분석",icon=Page.Insights.icon){s.goto(Page.Insights)}

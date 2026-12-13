@@ -31,7 +31,9 @@ fun PerformanceTile(s: BoardState, modifier: Modifier, tile: Tile, c: Color, lin
     val cpu = tile == Tile.Cpu
     val current = s.data.perf
     var frequency by rememberSaveable { mutableStateOf(false) }
-    val percent = if (cpu) current.idleSupported else current.gpuLoadSupported && !frequency
+    val state = s.data.probe(cpu)
+    val percent = (state == ProbeState.Load || state == ProbeState.Gap) &&
+        (cpu || !frequency || current.gpuMHz == null)
     val unit = if (percent) "%" else "MHz"
     fun value(perf: Performance) = when {
         cpu && percent -> perf.cpuLoad
@@ -40,16 +42,29 @@ fun PerformanceTile(s: BoardState, modifier: Modifier, tile: Tile, c: Color, lin
         else -> perf.gpuMHz
     }
     val title = when {
+        state == ProbeState.Waiting || state == ProbeState.Limited -> if (cpu) "CPU" else "GPU"
         cpu && percent -> "CPU 사용률"
         cpu -> "CPU 최고 클럭"
         percent -> "GPU 사용률"
         else -> "GPU 클럭"
     }
-    val model = if (cpu) current.cores.size.toString()+"코어" else
+    val model = if (cpu) current.cores.size.takeIf { it > 0 }?.let { "${it}코어" } ?: s.model.sensors.soc else
         s.model.sensors.graphics.replace(" (TM)", "").replace("(TM)", "")
     val now = s.data.uptime
     val v = value(current)
     var span by rememberSaveable { mutableIntStateOf(1) }
+    if (state == ProbeState.Waiting || state == ProbeState.Limited) {
+        Plate(modifier,c,if(link) ({ s.goto(Page.Device) }) else null) {
+            Title(tile.glyph(),title,c,link)
+            Spacer(Modifier.weight(1f))
+            Txt(model,20,c,weight=FontWeight.SemiBold,lines=2)
+            Txt(if (state == ProbeState.Waiting) "표본을 수집하고 있습니다."
+                else "앱에서 읽을 수 있는 사용률과 클럭이 없습니다.",14,p.muted,lines=3)
+            chipTemp(LocalZones.current.orEmpty(),cpu)?.let { Txt("센서 온도  "+temp(it),14,c) }
+            Spacer(Modifier.weight(1f))
+        }
+        return
+    }
     val window = MINUTE * span
     val readings = observations(s.live.series, now, window)
     val series = readings.map { it.uptime to value(it.perf)?.toDouble() }
@@ -73,11 +88,10 @@ fun PerformanceTile(s: BoardState, modifier: Modifier, tile: Tile, c: Color, lin
             if (v!=null) Txt(unit,18,c,Modifier.alignByBaseline(),FontWeight.Medium)
             Spacer(Modifier.width(3.dp))
             val hint = when {
-                cpu && percent && v == null -> "표본 수집 중"
-                v == null -> "측정 불가"
+                v == null -> "표본 누락"
                 cpu && percent -> current.measured.size.toString()+" / "+current.cores.size+"코어 평균"
                 frequency && !cpu && current.gpuLoadSupported -> current.gpuLoad?.let { "사용률 $it%" } ?: model
-                !percent -> "사용률 미지원"
+                !percent -> "클럭만 표시"
                 else -> current.gpuMHz?.let { "$it MHz" } ?: model
             }
             val heat=chipTemp(LocalZones.current.orEmpty(),cpu)
@@ -108,7 +122,6 @@ fun PerformanceTile(s: BoardState, modifier: Modifier, tile: Tile, c: Color, lin
                 cpu && percent -> "코어별 유휴 시간으로 추정합니다. 측정할 수 없는 코어는 제외합니다."
                 cpu -> "코어별 클럭 중 가장 높은 값입니다. 사용률이 아닙니다."
                 percent -> "$model · 드라이버가 제공한 GPU 사용률입니다."
-                v == null -> "$model · 이 기기는 앱에 GPU 측정값을 제공하지 않습니다."
                 else -> "$model · 현재 동작 주파수이며 GPU 사용률이 아닙니다."
             }
             Txt(detail,13,p.muted,lines=3)
@@ -125,7 +138,7 @@ fun PerformanceSection(s: BoardState) {
     val cores = data.perf.cores
     var span by rememberSaveable { mutableIntStateOf(1) }
     val recent = observations(s.live.series, data.uptime, span * MINUTE)
-    Plate(Modifier.fillMaxWidth()) {
+    if (data.probe(true) != ProbeState.Limited && cores.isNotEmpty()) Plate(Modifier.fillMaxWidth()) {
         Title(Icons.Rounded.Memory,"코어별 상태",tint(orange)) {
             if (!LocalCompact.current) Txt("표본 평균 · 최고    ",13,p.muted)
             listOf(1,5).forEach { n -> Choice(n.toString()+"분",on=span==n) { span=n } }
@@ -147,7 +160,7 @@ fun PerformanceSection(s: BoardState) {
                                     else -> "—"
                                 },21,if(core.parked)p.muted else tint(orange),weight=FontWeight.SemiBold)
                                 Txt(core.mhz?.let { "$it MHz" } ?: "—",14,p.ink)
-                                val load = data.perf.idleSupported
+                                val load = recent.any { it.perf.cores.getOrNull(index)?.active != null }
                                 val points = recent.map { sample ->
                                     val cpu = sample.perf.cores.getOrNull(index)
                                     sample.uptime to if(load) cpu?.active else cpu?.mhz
@@ -160,7 +173,8 @@ fun PerformanceSection(s: BoardState) {
                                     val unit=if(load)"%" else " MHz"
                                     Txt("평균 "+stats.average+unit,12,p.muted)
                                     Txt("최고 "+stats.max+unit,12,p.muted)
-                                } else Txt("표본 대기",12,p.muted,modifier=Modifier.padding(top=10.dp))
+                                } else Txt(if (data.perf.cpuBaseline) "표본 대기" else "표본 없음",
+                                    12,p.muted,modifier=Modifier.padding(top=10.dp))
                             }
                         }
                         repeat(across-group.size) { Spacer(Modifier.weight(1f)) }
@@ -176,4 +190,31 @@ fun PerformanceSection(s: BoardState) {
         }
     }
     ThermalSection(data)
+}
+
+@Composable
+internal fun UnpluggedDiagnostics(s: BoardState) {
+    val data=s.data
+    val run=s.live.unplugged
+    Plate(Modifier.fillMaxWidth()){
+        Title(Icons.Rounded.BatteryStd,"전원 분리 점검",p.accent) {
+            Txt(when {
+                run.connectedAgain -> "최근 결과"
+                data.onBattery -> "배터리 사용 중"
+                data.plugged -> "외부 전원 연결"
+                else -> "전원 확인 중"
+            },14,p.muted)
+        }
+        Spacer(Modifier.height(8.dp))
+        if(run.valid>0) {
+            Txt("최장 연속 "+runTime(run.longestMs)+"   ·   유효 표본 "+run.valid+"개",18,p.ink,weight=FontWeight.SemiBold,lines=2)
+            Txt("CPU 추정 "+run.minCpu+"~"+run.maxCpu+"%   ·   중단 "+run.breaks+"회",14,p.muted)
+        }
+        if (data.probe(true) in listOf(ProbeState.Clock, ProbeState.Limited) ||
+            data.probe(false) == ProbeState.Limited) {
+            Txt("현재 CPU 사용률 또는 GPU 측정값을 읽을 수 없어 표본을 집계하지 않습니다.",14,tint(orange),lines=3)
+        }
+        Txt("선택 점검입니다. 앱 사용이나 저장공간 분석에 전원 분리는 필요하지 않습니다.",14,p.ink,lines=3)
+        Txt("배터리로 구동하며 앱이 보일 때 CPU 사용률과 GPU 클럭 또는 사용률이 함께 측정된 구간만 집계합니다. 결과는 앱 프로세스가 종료되거나 다음에 전원을 분리할 때까지 유지됩니다.",13,p.muted,lines=5)
+    }
 }

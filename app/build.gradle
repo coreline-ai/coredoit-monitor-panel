@@ -1,18 +1,19 @@
 plugins {
-    id 'com.android.application' version '8.7.3'
-    id 'org.jetbrains.kotlin.android' version '1.9.24'
-    id 'com.google.devtools.ksp' version '1.9.24-1.0.20'
+    id 'com.android.application' version '8.13.2'
+    id 'org.jetbrains.kotlin.android' version '2.3.20'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.3.20'
+    id 'com.google.devtools.ksp' version '2.3.9'
 }
 
 android {
     namespace 'com.coredoit.panel'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'com.coredoit.panel'
         minSdk 29
-        targetSdk 35
-        versionCode 6
-        versionName '2.0.2'
+        targetSdk 36
+        versionCode 9
+        versionName '2.3.1'
     }
     buildTypes {
         // Local, optimized install builds use the same key as the debug build.
@@ -26,12 +27,16 @@ android {
         }
     }
     buildFeatures { compose true }
-    composeOptions { kotlinCompilerExtensionVersion '1.5.14' }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+}
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
 }
 dependencies {
     implementation 'androidx.core:core-ktx:1.13.1'
@@ -43,8 +48,8 @@ dependencies {
     implementation 'androidx.compose.material:material-icons-extended'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.8.4'
     implementation 'androidx.datastore:datastore-preferences:1.1.7'
-    implementation 'androidx.room:room-ktx:2.6.1'
-    ksp 'androidx.room:room-compiler:2.6.1'
+    implementation 'androidx.room:room-ktx:2.8.4'
+    ksp 'androidx.room:room-compiler:2.8.4'
     testImplementation 'org.json:json:20240303'
     testImplementation 'junit:junit:4.13.2'
 }

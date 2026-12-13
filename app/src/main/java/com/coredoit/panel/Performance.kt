@@ -10,7 +10,9 @@ data class Performance(
     val idleSupported: Boolean = false,
     val gpuMHz: Int? = null,
     val gpuLoad: Int? = null,
-    val gpuLoadSupported: Boolean = false
+    val gpuLoadSupported: Boolean = false,
+    val cpuBaseline: Boolean = false,
+    val cpuLoadSupported: Boolean = cores.any { it.active != null }
 ) {
     // Exclude missing measurements; never turn an unreadable counter into 0 or 100%.
     val measured = cores.mapNotNull { it.active }
@@ -68,7 +70,7 @@ private class CoreReader(dir: File) {
     private val freq = File(dir, "cpufreq/scaling_cur_freq").readable()
     private val isolated = File(dir, "isolate").readable()
     private val online = File(dir, "online").readable()
-    private val states = File(dir, "cpuidle").list().orEmpty()
+    private val states = runCatching { File(dir, "cpuidle").list() }.getOrNull().orEmpty()
         .filter { it.matches(idleDir) }.sorted().map { File(dir,"cpuidle/$it/time") }
     // Do not sum a subset: an unreadable deep state would look like busy time.
     val supported = states.isNotEmpty() && states.all { it.line()?.toLongOrNull() != null }
@@ -101,13 +103,24 @@ internal class PerformanceReader(
     private val cores = List(count.coerceIn(1,128)) { CoreReader(File(cpu,"cpu$it")) }
     private val gpuFreq = File(gpu, "gpuclk").readable() ?: File(gpu, "devfreq/cur_freq").readable()
     private val load = File(gpu, "gpu_busy_percentage").readable()
-    private val busy = if (load == null) File(gpu, "gpubusy").readable() else null
+    // A published percentage node can be unreadable or malformed on some boots.
+    private val busy = File(gpu, "gpubusy").readable()
+    private var hasLoadSample = false
+    private var hasCpuLoadSample = false
+    private var first = true
 
-    fun read() = Performance(
-        cores.map { it.sample() },
-        cores.any { it.supported },
-        toMHz(gpuFreq?.line(), 1_000_000),
-        gpuPercent(load?.line()) ?: gpuBusy(busy?.line()),
-        load != null || busy != null
-    )
+    fun read(): Performance {
+        val utilization = gpuPercent(load?.line()) ?: gpuBusy(busy?.line())
+        if (utilization != null) hasLoadSample = true
+        val sampled = cores.map { it.sample() }
+        if (sampled.any { it.active != null }) hasCpuLoadSample = true
+        val baseline = first && cores.any { it.supported }
+        first = false
+        return Performance(
+            sampled,
+            cores.any { it.supported },
+            toMHz(gpuFreq?.line(), 1_000_000),
+            utilization, hasLoadSample, cpuBaseline = baseline, cpuLoadSupported = hasCpuLoadSample
+        )
+    }
 }

@@ -52,7 +52,8 @@ data class Reading(
     val ramPercent get() = percent(total - available,total)
     val storagePercent get() = percent(storage - free,storage)
 }
-data class Live(val now: Reading = Reading(), val series: List<Reading> = emptyList(), val loggingFailed: Boolean = false)
+data class Live(val now: Reading = Reading(), val series: List<Reading> = emptyList(), val loggingFailed: Boolean = false,
+    val unplugged: UnpluggedSession = UnpluggedSession())
 
 class Sensors(private val app: Context, val records: Records) {
     private val am = app.getSystemService(ActivityManager::class.java)
@@ -123,12 +124,15 @@ class Sensors(private val app: Context, val records: Records) {
     }
     private var history = emptyList<Reading>()
     private var stored = -1L
+    private var unplugged = UnpluggedSession()
     fun stream(interval: Int, save: Boolean, saver: Boolean) = flow {
         val monitor = PerformanceReader()
         var prev: Reading? = null
         var failed = false
         while (currentCoroutineContext().isActive) {
             val next = read(prev,monitor)
+            val cadence = intervalFor(interval,saver,next.level,next.plugged)
+            unplugged = unplugged.next(next,cadence,prev==null)
             prev = next
             history = history.filter { next.uptime-it.uptime in 0..5*MINUTE } + next
             val minute = next.time / MINUTE
@@ -143,8 +147,8 @@ class Sensors(private val app: Context, val records: Records) {
                   catch (_: Exception) { failed=true }
             }
             val ok = runCatching { BatteryJournal.sample(app,next,save) }.isSuccess
-            emit(Live(next,history,(failed && save) || !ok))
-            delay(intervalFor(interval,saver,next.level,next.plugged) * 1000L)
+            emit(Live(next,history,(failed && save) || !ok,unplugged))
+            delay(cadence * 1000L)
         }
     }.flowOn(Dispatchers.IO)
 }

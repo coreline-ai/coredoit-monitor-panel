@@ -6,6 +6,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -69,7 +70,54 @@ import androidx.core.content.ContextCompat
         }
     }
     Spacer(Modifier.height(6.dp))
+    WatchSummary(o.history)
     Txt("직접 시작한 세션만 알림을 표시합니다. 화면이 꺼지면 약 15초 간격으로 시도하며, 깊은 절전 중 공백은 채우지 않습니다. 앱을 최근 목록에서 제거하면 종료됩니다.",13,p.muted,lines=5)
+}
+
+@Composable internal fun WatchSummary(history:Boolean) {
+    val active by Metering.watching.collectAsStateWithLifecycle()
+    val status by Metering.health.collectAsStateWithLifecycle()
+    status.error?.let { Txt(it,14,tint(orange),lines=3) }
+    if (!history) {
+        Txt("기록 꺼짐 · 알림만 사용하는 동안에는 표본을 남기지 않습니다.",13,p.muted,lines=3)
+    } else if (status.samples==0) {
+        Txt(if(active)"첫 표본 대기 중" else "자동화에서 배터리 측정을 시작하면 세션 상태가 표시됩니다.",
+            14,p.muted,lines=3)
+    } else {
+        val last=status.lastAt?.let { date(it,"MM.dd HH:mm:ss") } ?: "—"
+        val gap=if(status.gaps>0) " · 최장 ${status.longestGap/1000}초" else ""
+        Txt((if(active)"측정 중" else "마지막 세션")+" · 최근 표본 "+last,14,
+            if(active)p.accent else p.muted,weight=FontWeight.Medium,lines=2)
+        Txt("총 ${status.samples}회 · 백그라운드 ${status.background}회 · 화면 꺼짐 ${status.screenOff}회",14,p.ink,lines=3)
+        Txt("45초 초과 공백 ${status.gaps}회"+gap,13,if(status.gaps>0)tint(orange) else p.muted,lines=2)
+    }
+    Spacer(Modifier.height(8.dp))
+}
+
+@Composable internal fun WatchCheckButton(r:Rules) {
+    var visible by rememberSaveable { mutableStateOf(false) }
+    Choice("알림·전환 점검",icon=Icons.AutoMirrored.Rounded.FactCheck){ visible=true }
+    if (!visible) return
+    val results=remember(r){ r.watchChecks() }
+    val passed=results.count { it.passed }
+    AlertDialog(
+        onDismissRequest={ visible=false },
+        title={ Txt("규칙 모의 점검  $passed / ${results.size}",19,p.ink,weight=FontWeight.Bold) },
+        text={
+            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                Txt("설정된 기준값으로 규칙만 확인합니다. 실제 알림·화면 전환은 실행하지 않으며, 측정 기록과 설정을 변경하지 않습니다.",14,p.muted,lines=6)
+                Rule()
+                results.forEach { item ->
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Txt(item.label,14,p.ink,Modifier.weight(1f),lines=3)
+                        Txt(if(item.passed)"통과" else "실패",14,if(item.passed)tint(mint) else tint(rose))
+                    }
+                }
+            }
+        },
+        confirmButton={ TextButton(onClick={visible=false}){ Text("닫기") } }
+    )
 }
 
 @Composable fun AutomationPanel(s:BoardState) {

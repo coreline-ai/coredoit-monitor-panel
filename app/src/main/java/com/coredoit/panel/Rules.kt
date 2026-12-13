@@ -36,8 +36,8 @@ internal fun intervalFor(base:Int, saver:Boolean, level:Int?, plugged:Boolean) =
     if (saver && !plugged && level != null && level<=20) 10 else base
 
 internal fun Rules.alertsFor(level:Int?, plugged:Boolean, temperature:Double?): List<String> = buildList {
-    if(temperature!=null && temperature>=warm) add("배터리 온도 "+warm+"°C 이상")
-    if(plugged && level!=null && level>=chargeLimit) add("충전량 "+chargeLimit+"% 도달")
+    if(temperature!=null && temperature.isFinite() && temperature>=warm) add("배터리 온도 "+warm+"°C 이상")
+    if(plugged && level!=null && level in chargeLimit..100) add("충전량 "+chargeLimit+"% 도달")
 }
 
 internal fun chargingDestination(was:Boolean?, now:Boolean, page:Page):Page? = when {

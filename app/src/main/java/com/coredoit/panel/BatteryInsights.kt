@@ -34,12 +34,12 @@ fun BatteryInsights(s: BoardState) {
     val size=(290 * max(1f, LocalDensity.current.fontScale)).dp
     PairRow({ m -> EnergyNow(s,book.active,m.heightIn(min=size)) },
         { m -> CapacityNow(report.facts,book.fits,logging,m.heightIn(min=size)) })
-    if (report.writeFailed) Txt("배터리 이력을 저장하거나 삭제할 수 없습니다. 저장 공간을 확인하세요.",14,tint(rose),lines=3)
+    if (report.writeFailed) Txt("배터리 이력을 읽거나 저장할 수 없습니다. 저장 공간을 확인하세요.",14,tint(rose),lines=3)
     if (logging) {
         var tab by rememberSaveable { mutableIntStateOf(0) }
         Plate(Modifier.fillMaxWidth()) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                listOf("충전·방전 기록","전원 비교","화면별 소모","용량 추이").forEachIndexed { i,title ->
+                listOf("충전·방전 기록","전원 비교","화면별 소모","용량 추이","측정 상태").forEachIndexed { i,title ->
                     Choice(title,on=i==tab) { tab=i }
                 }
             }
@@ -52,6 +52,10 @@ fun BatteryInsights(s: BoardState) {
                 1 -> SourceComparison(runs)
                 2 -> DisplayDrain(runs)
                 3 -> CapacityTrend(book.fits,book.active,s.data.time)
+                4 -> {
+                    WatchSummary(logging)
+                    Txt("현재 앱 실행 중 직접 시작한 세션의 실제 표본입니다. 총 횟수에는 앱 화면에서 측정한 표본도 포함됩니다. 화면 꺼짐과 백그라운드 횟수는 겹칠 수 있습니다.",13,p.muted,lines=5)
+                }
             }
         }
     }

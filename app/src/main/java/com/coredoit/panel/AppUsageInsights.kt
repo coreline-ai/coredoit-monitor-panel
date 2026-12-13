@@ -1,12 +1,10 @@
 package com.coredoit.panel
 
-import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Process
 import android.provider.Settings
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -86,7 +84,7 @@ internal fun usageStart(now: Long, days: Int, zone: ZoneId): Long =
     Instant.ofEpochMilli(now).atZone(zone).toLocalDate().minusDays((days-1).toLong())
         .atStartOfDay(zone).toInstant().toEpochMilli()
 
-private sealed interface UsageView {
+internal sealed interface UsageView {
     object Checking: UsageView
     object Denied: UsageView
     object Error: UsageView
@@ -94,10 +92,8 @@ private sealed interface UsageView {
 }
 
 @Suppress("DEPRECATION")
-private suspend fun queryUsage(context: Context,days: Int): UsageView {
-    val ops=context.getSystemService(AppOpsManager::class.java)
-    if (ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,Process.myUid(),
-            context.packageName) != AppOpsManager.MODE_ALLOWED) return UsageView.Denied
+internal suspend fun queryUsage(context: Context,days: Int,includeLabels: Boolean=true): UsageView {
+    if (!canQueryApps(context)) return UsageView.Denied
     val service=context.getSystemService(UsageStatsManager::class.java)
     val pm=context.packageManager
     val launchers=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
@@ -131,13 +127,14 @@ private suspend fun queryUsage(context: Context,days: Int): UsageView {
     }
     ledger.breakAt(now)
     val lines=ledger.lines()
-    val names=lines.associate { line ->
+    val names=if (!includeLabels) emptyMap() else lines.associate { line ->
+        currentCoroutineContext().ensureActive()
         line.id to runCatching { launchers[line.id]?.loadLabel(pm)?.toString() }.getOrNull().orEmpty().ifBlank { line.id }
     }
     return UsageView.Stats(lines,names,start,now)
 }
 
-private fun Context.openUsageAccess() {
+internal fun Context.openUsageAccess() {
     try {
         startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS,Uri.fromParts("package",packageName,null)))
     } catch (_: Exception) {
@@ -171,7 +168,7 @@ private fun Context.openUsageAccess() {
             UsageView.Denied -> {
                 Txt("어떤 앱을 얼마나 사용했는지 보려면 Android 설정에서 이 앱의 ‘사용 정보 접근’을 허용하세요.",15,p.ink,lines=4)
                 Spacer(Modifier.height(10.dp))
-                Txt("접근은 선택 사항입니다. 앱별 통계는 이 화면에서만 계산하며 파일이나 서버에 저장하지 않습니다.",13,p.muted,lines=4)
+                Txt("접근은 선택 사항입니다. 앱별 통계는 기기에서만 계산하며 파일이나 서버에 저장하지 않습니다.",13,p.muted,lines=4)
                 Spacer(Modifier.height(16.dp))
                 Choice("사용 정보 접근 설정",on=true){ ctx.openUsageAccess() }
             }

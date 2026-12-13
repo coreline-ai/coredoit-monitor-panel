@@ -2,7 +2,8 @@ package com.coredoit.panel
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Color
+import androidx.core.content.edit
+import androidx.core.graphics.toColorInt
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.graphics.Typeface
@@ -46,12 +47,12 @@ internal class OverlayWindow(private val context: Context, private val command: 
 
     private fun dp(n: Int)=(n * context.resources.displayMetrics.density).roundToInt()
     private fun box(color: String, radius: Int) = GradientDrawable().apply {
-        setColor(Color.parseColor(color))
+        setColor(color.toColorInt())
         cornerRadius=dp(radius).toFloat()
     }
     private fun label(text: String, font: Int, color: String): TextView = TextView(context).also {
         it.text=text
-        it.setTextColor(Color.parseColor(color))
+        it.setTextColor(color.toColorInt())
         it.setTextSize(TypedValue.COMPLEX_UNIT_SP,font.toFloat())
         it.typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
         it.setSingleLine(true)
@@ -83,7 +84,7 @@ internal class OverlayWindow(private val context: Context, private val command: 
         params.alpha=config.alpha(locked,through)
         params.flags=WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             (if(locked) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0)
-        controls.background=box("#101D30",14).apply { setStroke(dp(1),Color.parseColor("#455970")) }
+        controls.background=box("#101D30",14).apply { setStroke(dp(1),"#455970".toColorInt()) }
         val chosen=OverlayField.entries.filter { it in config.fields }
         if (small) {
             val f=chosen.first()
@@ -190,7 +191,7 @@ internal class OverlayWindow(private val context: Context, private val command: 
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!dragging) v.performClick()
-                    else prefs.edit().putFloat("px",position.horizontal).putFloat("py",position.vertical).apply()
+                    else prefs.edit { putFloat("px",position.horizontal); putFloat("py",position.vertical) }
                 }
             }
             true

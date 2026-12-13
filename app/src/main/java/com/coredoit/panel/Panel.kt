@@ -48,10 +48,12 @@ enum class Page(val title:String,val icon:ImageVector) {
     Night("야간 시계",Icons.Rounded.DarkMode),
     Car("차량 모드",Icons.Rounded.DirectionsCar),
     Launcher("런처",Icons.Rounded.RocketLaunch),
-    Auto("자동화",Icons.Rounded.AutoAwesome)
+    Auto("자동화",Icons.Rounded.AutoAwesome),
+    Setup("초기 설정",Icons.Rounded.VerifiedUser),
+    Diagnostics("개발자 진단",Icons.Rounded.BugReport)
 }
 class BoardState(val model:PanelModel,val live:Live,val options:Options,val records:List<Record>,
-    val goto:(Page)->Unit, val edit:()->Unit) {
+    val goto:(Page)->Unit, val edit:()->Unit, val openStorage:()->Unit) {
     val data get()=live.now
     val sampleInterval get()=intervalFor(options.interval,options.rules.saver,data.level,data.plugged)
     fun change(o:Options) = model.change(o)
@@ -65,7 +67,16 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
     val live by model.live.collectAsStateWithLifecycle()
     val records by model.history.collectAsStateWithLifecycle()
     val rules=options.rules
-    var page by rememberSaveable { mutableStateOf(startPage(rules)) }
+    var page by rememberSaveable { mutableStateOf(
+        if(model.firstSetup && activity.homeEvent.intValue==0) Page.Setup else startPage(rules)) }
+    var storageFirst by rememberSaveable { mutableStateOf(false) }
+    var setupOrigin by rememberSaveable { mutableStateOf(startPage(rules)) }
+    fun navigate(target:Page) {
+        if(page==Page.Setup && target!=Page.Setup) model.finishSetup()
+        if(target==Page.Setup && page!=Page.Setup) setupOrigin=page
+        storageFirst=false
+        page=target
+    }
     val hour=Instant.ofEpochMilli(live.now.time).atZone(ZoneId.systemDefault()).hour
     val style=when {
         page==Page.Night -> nightPalette
@@ -78,7 +89,8 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
     var editing by rememberSaveable { mutableStateOf(false) }
     var index by rememberSaveable { mutableIntStateOf(0) }
     val current=index.coerceIn(options.layout.boards.indices)
-    val state=BoardState(model,live,options,records,{ page=it },{ if(!options.locked) editing=true })
+    val state=BoardState(model,live,options,records,::navigate,{ if(!options.locked) editing=true },
+        { navigate(Page.Insights);storageFirst=true })
     LaunchedEffect(activity.homeEvent.intValue){
         if(activity.homeEvent.intValue>0 && activity.homeEvent.intValue!=observedHome) {
             page=Page.Launcher
@@ -100,7 +112,13 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
         }
     }
     LaunchedEffect(options.keep) { activity.keepScreen(options.keep) }
-    BackHandler(editing || page!=Page.Dash) { if(editing)editing=false else page=Page.Dash }
+    BackHandler(editing || page!=Page.Dash) {
+        if(editing) editing=false else navigate(when(page) {
+            Page.Diagnostics -> Page.Prefs
+            Page.Setup -> setupOrigin
+            else -> Page.Dash
+        })
+    }
     val light=style.bg.luminance()>.45
     SideEffect {
         androidx.core.view.WindowCompat.getInsetsController(activity.window,activity.window.decorView).apply {
@@ -117,7 +135,7 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
     MaterialTheme(colorScheme=scheme) {
         CompositionLocalProvider(LocalStyle provides style,LocalZones provides chips, LocalCompact provides compact,
             LocalBars provides options.layout.bars,LocalDensity provides custom) {
-            if(showModes) ModeChooser(page,{ showModes=false }){ page=it;showModes=false }
+            if(showModes) ModeChooser(page,{ showModes=false }){ navigate(it);showModes=false }
             // Reserve the bars even during transient swipes. Union prevents counting the
             // same bottom area twice when both the IME and navigation bar are visible.
             val safe = WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility)
@@ -145,7 +163,9 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
                                         Page.Apps->Apps(state)
                                         Page.Control->Controls(state)
                                         Page.Prefs->Preferences(state)
-                                        Page.Insights->ScrollBody { DeviceInsights(state) }
+                                        Page.Insights->DeviceInsights(state,storageFirst)
+                                        Page.Setup->InitialSetup(state)
+                                        Page.Diagnostics->DeveloperDiagnostics(state)
                                         Page.Desk,Page.Night->DeskClock(state,page==Page.Night)
                                         Page.Car->CarView(state)
                                         Page.Launcher->LauncherView(state)
@@ -338,7 +358,7 @@ internal fun grid(slots:List<Slot>,width:Int):List<List<Slot>> {
         Tile.Memory->Triple(a.ramPercent,"사용 중",ramGB(a.total-a.available)+" / "+ramGB(a.total)+" GB")
         else->Triple(a.storagePercent,if((a.storagePercent?:0)>=90)"공간 부족" else "사용 중",bytesGB(a.storage-a.free)+" / "+bytesGB(a.storage)+" GB")
     }
-    Plate(modifier,c,{s.goto(when(t){Tile.Battery->Page.Power; Tile.Disk->Page.Insights; else->Page.Device})}){
+    Plate(modifier,c,{if(t==Tile.Disk)s.openStorage() else s.goto(if(t==Tile.Battery)Page.Power else Page.Device)}){
         Title(t.glyph(),t.title,c,true)
         Meter(v,c,Modifier.weight(1f).fillMaxWidth().padding(vertical=5.dp))
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){

@@ -69,6 +69,14 @@ object BatteryJournal {
     private var recording=false
     private var lastWrite=-1L
     private var lastProbe=-1L
+    // KTX edit(commit=true) returns Unit. A failed disk write must remain visible.
+    @android.annotation.SuppressLint("UseKtx")
+    private fun commitJournal(app:Context, payload:String?):Boolean {
+        val editor=prefs(app).edit()
+        if (payload==null) editor.remove(KEY) else editor.putString(KEY,payload)
+        return editor.commit()
+    }
+
     private fun prefs(app: Context)=app.getSharedPreferences("battery-insights",Context.MODE_PRIVATE)
 
     private fun probe(intent: Intent): BatteryFacts {
@@ -102,15 +110,17 @@ object BatteryJournal {
     @Synchronized fun clear(app: Context) {
         recording=false
         lastWrite=-1L
-        val removed=runCatching { prefs(app).edit().remove(KEY).commit() }.getOrDefault(false)
+        val removed=runCatching { commitJournal(app,null) }.getOrDefault(false)
         state.value=BatteryReport(facts=state.value.facts,writeFailed=!removed)
     }
 
     /** Called only from worker threads. No wake lock and no collection service of its own. */
     fun sampleBackground(app: Context,save: Boolean) = update(app,null,save)
+    internal fun sampleBackground(app: Context, save: Boolean, reading: Intent) =
+        update(app,null,save,reading)
     fun sample(app: Context,next: Reading,save: Boolean) = update(app,next,save)
 
-    @Synchronized private fun update(app: Context,next: Reading?,save: Boolean) {
+    @Synchronized private fun update(app: Context,next: Reading?,save: Boolean,reading:Intent?=null) {
         val now=next?.time ?: System.currentTimeMillis()
         val tick=next?.uptime ?: SystemClock.elapsedRealtime()
         var report=state.value
@@ -122,7 +132,7 @@ object BatteryJournal {
             state.value=report
             if (lastProbe>=0 && tick-lastProbe in 0L until MINUTE) return
         }
-        val intent=runCatching { app.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
+        val intent=reading ?: runCatching { app.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
             .getOrNull() ?: return
         if (lastProbe<0 || tick-lastProbe !in 0L until MINUTE) {
             report=report.copy(facts=probe(intent))
@@ -130,8 +140,9 @@ object BatteryJournal {
             state.value=report
         }
         if (!save) return
-        val level=next?.level ?: intent.getIntExtra(EXTRA_LEVEL,-1).takeIf { it>=0 }?.let {
-            percent(it.toLong(),intent.getIntExtra(EXTRA_SCALE,-1).toLong())
+        val scale=intent.getIntExtra(EXTRA_SCALE,-1)
+        val level=next?.level ?: intent.getIntExtra(EXTRA_LEVEL,-1).takeIf { it in 0..scale }?.let {
+            percent(it.toLong(),scale.toLong())
         } ?: return
         val source=when(intent.getIntExtra(EXTRA_PLUGGED,-1)) {
             -1 -> return
@@ -164,16 +175,25 @@ object BatteryJournal {
             voltage.takeIf { it in 1_000..30_000 },
             property(BATTERY_PROPERTY_CHARGE_COUNTER)?.toLong()?.takeIf { it in 0L..50_000_000L },screen)
         if (!recording) {
-            val book=runCatching { prefs(app).getString(KEY,null)?.let { BatteryCodec.decode(it,now) } }
-                .getOrNull() ?: BatteryBook()
+            // An unreadable checkpoint must never be replaced with an empty book.
+            val book=runCatching {
+                prefs(app).getString(KEY,null)?.let { BatteryCodec.decode(it,now) } ?: BatteryBook()
+            }.getOrElse {
+                state.value=report.copy(writeFailed=true)
+                return
+            }
             report=report.copy(book=book)
             recording=true
         }
+        // A delayed foreground reading can arrive after a service sample.
+        // Ignore it rather than splitting the active run or moving it backwards.
+        if (tick <= (report.book.previous?.tick ?: -1L)) return
         val book=report.book.withPoint(point)
         if (book===report.book) return
+        Metering.accepted(point,fromService=next==null)
         var failed=report.writeFailed
         if (lastWrite<0 || tick-lastWrite>=MINUTE || book.active?.ms==0L) {
-            failed=!runCatching { prefs(app).edit().putString(KEY,BatteryCodec.encode(book)).commit() }
+            failed=!runCatching { commitJournal(app,BatteryCodec.encode(book)) }
                 .getOrDefault(false)
             lastWrite=tick
         }
