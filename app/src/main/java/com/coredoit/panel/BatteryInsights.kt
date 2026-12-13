@@ -40,7 +40,7 @@ fun BatteryInsights(s: BoardState) {
         Plate(Modifier.fillMaxWidth()) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                 listOf("충전·방전 기록","전원 비교","화면별 소모","용량 추이").forEachIndexed { i,title ->
-                    Choice(title,i==tab) { tab=i }
+                    Choice(title,on=i==tab) { tab=i }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -68,8 +68,8 @@ fun BatteryInsights(s: BoardState) {
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            Txt(watt?.let { decimal(it)+" W" } ?: "—",30,p.ink,FontWeight.Bold)
-            Txt("$volt  ·  $current",15,p.muted,m=Modifier.weight(1f),lines=2)
+            Txt(watt?.let { decimal(it)+" W" } ?: "—",30,p.ink,weight=FontWeight.Bold)
+            Txt("$volt  ·  $current",15,p.muted,modifier=Modifier.weight(1f),lines=2)
         }
         if(watt!=null) {
             val points=s.live.series.filter { d.uptime-it.uptime in 0..MINUTE }
@@ -112,11 +112,11 @@ fun BatteryInsights(s: BoardState) {
                 fits.size<3 -> "측정 중"
                 else -> "편차 큼"
             }
-            Txt(headline,25,color,FontWeight.Bold)
+            Txt(headline,25,color,weight=FontWeight.Bold)
             Txt(if(health!=null) "실효 용량 추정 "+capacityLabel(consensus)
                 else if(consensus!=null) "실효 용량 추정 · 비율 미제공"
                 else if(logging) "유효 충전  "+fits.size.coerceAtMost(3)+" / 3회"
-                else "설정에서 이력 저장을 켜세요.",13,p.muted, m=Modifier.weight(1f),lines=2)
+                else "설정에서 이력 저장을 켜세요.",13,p.muted, modifier=Modifier.weight(1f),lines=2)
         }
         Spacer(Modifier.height(8.dp))
         Rule()
@@ -130,7 +130,7 @@ fun BatteryInsights(s: BoardState) {
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 Choice("기준값 입력"){editing=true}
-                Txt(if(reference.recordedAt>0)"직접 입력 · "+date(reference.recordedAt,"yyyy.MM.dd") else "앱에 미제공된 값만 보완",12,p.muted,m=Modifier.weight(1f),lines=2)
+                Txt(if(reference.recordedAt>0)"직접 입력 · "+date(reference.recordedAt,"yyyy.MM.dd") else "앱에 미제공된 값만 보완",12,p.muted,modifier=Modifier.weight(1f),lines=2)
             }
         }
     }
@@ -150,10 +150,10 @@ fun BatteryInsights(s: BoardState) {
         Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Txt(date(r.start,"MM.dd HH:mm")+"   "+heading+if(i==0)"  ·  현재" else "",15,
-                    if(i==0)p.accent else p.ink,FontWeight.Medium,lines=2)
+                    if(i==0)p.accent else p.ink,weight=FontWeight.Medium,lines=2)
                 Txt(summary.joinToString("  ·  "),13,p.muted,lines=2)
             }
-            Txt(r.initial.toString()+" → "+r.level+"%",16,p.ink,FontWeight.Medium)
+            Txt(r.initial.toString()+" → "+r.level+"%",16,p.ink,weight=FontWeight.Medium)
         }
         if(i<runs.lastIndex) Rule()
     }

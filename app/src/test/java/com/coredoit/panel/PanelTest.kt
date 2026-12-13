@@ -31,6 +31,16 @@ class PanelTest {
     @Test fun firstBoardFitsLandscape(){
         assertEquals(listOf(12,12,12),grid(Board().tiles,1190).map { row -> row.sumOf {it.width} })
     }
+    @Test fun portraitUsesPairsAndFullWidthControls(){
+        val tiles=Board().tiles
+        for (width in listOf(580, 658, 700, 869)) {
+            val rows=grid(tiles,width)
+            assertEquals(listOf(2,2,2,1),rows.map { it.size })
+            assertTrue(rows.all { row -> row.sumOf { it.width }==12 })
+            assertEquals(tiles.map{it.type},rows.flatten().map{it.type})
+        }
+        assertTrue(grid(tiles,430).all{it.size==1})
+    }
     @Test fun reorderAndCompactWrap(){
         for(w in listOf(340,700,960,1180)){
             val tiles=Tile.entries.reversed().map{Slot(it)}

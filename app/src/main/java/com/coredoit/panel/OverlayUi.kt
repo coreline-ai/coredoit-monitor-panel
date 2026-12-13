@@ -42,7 +42,7 @@ private fun Context.floatingCommand(action: String) {
 private fun SettingsRow(label: String, content: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical=4.dp),
         horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
-        Txt(label,14,p.muted,m=Modifier.widthIn(min=80.dp))
+        Txt(label,14,p.muted,modifier=Modifier.widthIn(min=80.dp))
         content()
     }
 }
@@ -86,16 +86,16 @@ fun OverlayControls() {
         Txt("다른 앱 위에 기기 상태를 표시합니다. 상단 손잡이를 끌어 이동하고 접은 창은 한 번 탭해 펼칩니다. 화면을 끄면 측정을 쉽니다.",14,p.muted,lines=5)
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             if (!canDraw) {
-                Choice("다른 앱 위에 표시 허용",true) {
+                Choice("다른 앱 위에 표시 허용",on=true) {
                     val uri = Uri.fromParts("package",context.packageName,null)
                     context.openAction(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,uri))
                 }
             } else if (!status.running) {
-                Choice("모니터 시작",true) { context.floatingCommand(OverlayService.START) }
+                Choice("모니터 시작",on=true) { context.floatingCommand(OverlayService.START) }
             }
             if (status.running) {
-                Choice("종료",true) { context.floatingCommand(OverlayService.STOP) }
-                Choice(if(status.locked)"터치 잠금 해제" else "터치 잠금",status.locked) {
+                Choice("종료",on=true) { context.floatingCommand(OverlayService.STOP) }
+                Choice(if(status.locked)"터치 잠금 해제" else "터치 잠금",on=status.locked) {
                     context.floatingCommand(OverlayService.LOCK)
                 }
                 Choice(if(status.minimized)"펼치기" else "최소화") { context.floatingCommand(OverlayService.MINIMIZE) }
@@ -111,23 +111,23 @@ fun OverlayControls() {
         Rule()
         Spacer(Modifier.height(8.dp))
         SettingsRow("표시 항목") {
-            for (field in OverlayField.entries) Choice(field.label,field in config.fields) {
+            for (field in OverlayField.entries) Choice(field.label,on=field in config.fields) {
                 val changed=config.toggle(field)
                 if(changed==config) context.toast("한 항목 이상 선택하세요.") else update(changed)
             }
         }
         SettingsRow("글자 크기") {
             for ((size,label) in listOf(12 to "작게", 14 to "보통", 18 to "크게")) {
-                Choice(label,config.font==size) { update(config.copy(font=size)) }
+                Choice(label,on=config.font==size) { update(config.copy(font=size)) }
             }
         }
         SettingsRow("불투명도") {
-            for (n in listOf(40,60,75,90,100)) Choice("$n%",config.opacity==n) {
+            for (n in listOf(40,60,75,90,100)) Choice("$n%",on=config.opacity==n) {
                 update(config.copy(opacity=n))
             }
         }
         SettingsRow("측정 주기") {
-            for (n in listOf(1,2,5,10)) Choice(n.toString()+"초",config.interval==n) {
+            for (n in listOf(1,2,5,10)) Choice(n.toString()+"초",on=config.interval==n) {
                 update(config.copy(interval=n))
             }
         }

@@ -136,7 +136,7 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
                                     .takeIf { it.isNotEmpty() }?.joinToString("   ·   ")
                                 else->null
                             }
-                            if(warning!=null) Txt(warning,14,tint(orange),m=Modifier.padding(bottom=8.dp),lines=2)
+                            if(warning!=null) Txt(warning,14,tint(orange),modifier=Modifier.padding(bottom=8.dp),lines=2)
                             Box(Modifier.weight(1f).padding(bottom=if(rail)20.dp else 8.dp)) {
                                 key(page) {
                                     when(page){
@@ -170,7 +170,7 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
             .clickable { go(i) },horizontalAlignment=Alignment.CenterHorizontally,
             verticalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterVertically)){
             Glyph(i.icon,c,if(rail)25 else 20)
-            Txt(if(!rail && i==Page.Dash)"홈" else i.title,if(rail)12 else 10,c,FontWeight.Medium)
+            Txt(if(!rail && i==Page.Dash)"홈" else i.title,if(rail)12 else 10,c,weight=FontWeight.Medium)
         }
     }
     val primary=Page.entries.takeWhile { it!=Page.Desk }
@@ -200,7 +200,7 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
             }
         }
     }
-    Txt(date(time,if(rail)"HH:mm:ss" else "HH:mm"),if(rail)21 else 16,p.ink,FontWeight.Medium,mono=true)
+    Txt(date(time,if(rail)"HH:mm:ss" else "HH:mm"),if(rail)21 else 16,p.ink,weight=FontWeight.Medium,mono=true)
 }
 
 @Composable private fun Header(s:BoardState,page:Page,rail:Boolean,modes:()->Unit){
@@ -219,14 +219,14 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(gap)){
             if(!rail && page==Page.Dash)Logo()
             Txt(if(page==Page.Dash)androidx.compose.ui.res.stringResource(R.string.app_name) else page.title,
-                if(rail)26 else if(width<480)16 else 21,p.ink,FontWeight.Bold)
+                if(rail)26 else if(width<480)16 else 21,p.ink,weight=FontWeight.Bold)
             if(rail) {
                 VerticalDivider(Modifier.height(18.dp),color=p.line)
-                Txt(deviceModel,15,p.muted,FontWeight.Medium,Modifier.widthIn(max=230.dp))
+                Txt(deviceModel,15,p.muted,Modifier.widthIn(max=230.dp),FontWeight.Medium)
             }
             if(wide){
                 Box(Modifier.size(7.dp).background(p.accent,CircleShape))
-                Txt(if(s.data.uptime==0L)"측정 중" else "실시간",13,p.accent,FontWeight.Medium)
+                Txt(if(s.data.uptime==0L)"측정 중" else "실시간",13,p.accent,weight=FontWeight.Medium)
             }
             Spacer(Modifier.weight(1f))
             if(lock.active && width>=1150 && LocalDensity.current.fontScale<=1.1f){
@@ -239,7 +239,7 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
             if(wide) Txt(date(s.data.time,"M월 d일 E요일"),15,p.muted)
             if(page!=Page.Night && page!=Page.Desk && width>=480) LiveClock(rail)
         }
-        if(wide) Choice("모드",page in extraModes,Icons.Rounded.Widgets,click=modes)
+        if(wide) Choice("모드",on=page in extraModes,icon=Icons.Rounded.Widgets,click=modes)
         else Key(Icons.Rounded.Widgets,"모드",click=modes)
         if(page==Page.Dash){
             val icon=if(s.options.locked) Icons.Rounded.Lock else Icons.Rounded.Edit
@@ -257,6 +257,7 @@ internal fun grid(slots:List<Slot>,width:Int):List<List<Slot>> {
         val span=when {
             width<580 -> 12
             width<870 && s.width>4 -> 12
+            width<870 -> 6 // Two readable cards across a portrait tablet.
             else -> s.width
         }
         if(row.sumOf { it.width }+span>12) {rows.add(row);row=mutableListOf()}
@@ -271,7 +272,7 @@ internal fun grid(slots:List<Slot>,width:Int):List<List<Slot>> {
     val tiles=boards[index].tiles
     Column {
         if(boards.size>1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            boards.forEachIndexed { i,b-> Choice(b.title,i==index){select(i)} }
+            boards.forEachIndexed { i,b-> Choice(b.title,on=i==index){select(i)} }
         }
         BoxWithConstraints(Modifier.fillMaxSize()){
             val width=maxWidth.value.toInt()
@@ -279,7 +280,7 @@ internal fun grid(slots:List<Slot>,width:Int):List<List<Slot>> {
             val gap=if(width<760)12 else 14
             val font=LocalDensity.current.fontScale
             val mins=rows.map { row->row.maxOf { item->when(item.type){
-                Tile.Shortcuts->88
+                Tile.Shortcuts->if(width in 580..959 && item.width==12)144 else 88
                 Tile.Favorites->112
                 Tile.Device,Tile.Cpu,Tile.Gpu->236
                 Tile.Traffic,Tile.Heat,Tile.Levels->236
@@ -324,50 +325,50 @@ internal fun grid(slots:List<Slot>,width:Int):List<List<Slot>> {
         Tile.Heat,Tile.Levels->BatteryGraph(s,m,c,t==Tile.Heat,true)
         Tile.Favorites->FavoriteTile(s,m)
         Tile.Time->Plate(m,c){ Title(t.glyph(),t.title,c)
-            Spacer(Modifier.weight(1f));Txt(date(s.data.time,"HH:mm"),44,p.ink,FontWeight.Bold)
+            Spacer(Modifier.weight(1f));Txt(date(s.data.time,"HH:mm"),44,p.ink,weight=FontWeight.Bold)
             Txt(date(s.data.time,"yyyy년 M월 d일 E요일"),16,p.muted);Spacer(Modifier.weight(1f)) }
         else->Dial(s,t,m,c)
     }
 }
 
-@Composable private fun Dial(s:BoardState,t:Tile,m:Modifier,c:Color){
+@Composable private fun Dial(s:BoardState,t:Tile,modifier:Modifier,c:Color){
     val a=s.data
     val (v,left,right)=when(t){
         Tile.Battery->Triple(a.level,a.source,temp(a.temp))
         Tile.Memory->Triple(a.ramPercent,"사용 중",ramGB(a.total-a.available)+" / "+ramGB(a.total)+" GB")
         else->Triple(a.storagePercent,if((a.storagePercent?:0)>=90)"공간 부족" else "사용 중",bytesGB(a.storage-a.free)+" / "+bytesGB(a.storage)+" GB")
     }
-    Plate(m,c,{s.goto(when(t){Tile.Battery->Page.Power; Tile.Disk->Page.Insights; else->Page.Device})}){
+    Plate(modifier,c,{s.goto(when(t){Tile.Battery->Page.Power; Tile.Disk->Page.Insights; else->Page.Device})}){
         Title(t.glyph(),t.title,c,true)
         Meter(v,c,Modifier.weight(1f).fillMaxWidth().padding(vertical=5.dp))
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-            Txt(left,if(LocalCompact.current)12 else 14,if(t==Tile.Disk && (v?:0)>=90)tint(orange) else p.muted,m=Modifier.weight(1f))
-            Txt(right,if(LocalCompact.current)13 else 15,p.ink,FontWeight.Medium)
+            Txt(left,if(LocalCompact.current)12 else 14,if(t==Tile.Disk && (v?:0)>=90)tint(orange) else p.muted,modifier=Modifier.weight(1f))
+            Txt(right,if(LocalCompact.current)13 else 15,p.ink,weight=FontWeight.Medium)
         }
     }
 }
 
-@Composable private fun DeviceTile(s:BoardState,m:Modifier,c:Color){
-    Plate(m,c,{s.goto(Page.Device)}) {
+@Composable private fun DeviceTile(s:BoardState,modifier:Modifier,c:Color){
+    Plate(modifier,c,{s.goto(Page.Device)}) {
         Title(Tile.Device.glyph(),"기기 정보",c,true)
         Spacer(Modifier.height(10.dp))
         val d=s.data
-        Info("운영체제","Android "+Build.VERSION.RELEASE,Icons.Rounded.Android,Modifier.weight(1f))
-        Info("프로세서",s.model.sensors.soc+"  ·  "+d.perf.cores.size+"코어",Icons.Rounded.Memory,Modifier.weight(1f))
-        Info("발열 상태",d.thermal,Icons.Rounded.Thermostat,Modifier.weight(1f),if(d.thermal=="정상")tint(mint) else p.ink)
-        Info("가동 시간",duration(d.uptime),Icons.Rounded.Schedule,Modifier.weight(1f))
-        Info("남은 공간",bytesGB(d.free)+" GB",Icons.Rounded.Storage,Modifier.weight(1f))
+        Info("운영체제","Android "+Build.VERSION.RELEASE,Modifier.weight(1f),Icons.Rounded.Android)
+        Info("프로세서",s.model.sensors.soc+"  ·  "+d.perf.cores.size+"코어",Modifier.weight(1f),Icons.Rounded.Memory)
+        Info("발열 상태",d.thermal,Modifier.weight(1f),Icons.Rounded.Thermostat,if(d.thermal=="정상")tint(mint) else p.ink)
+        Info("가동 시간",duration(d.uptime),Modifier.weight(1f),Icons.Rounded.Schedule)
+        Info("남은 공간",bytesGB(d.free)+" GB",Modifier.weight(1f),Icons.Rounded.Storage)
     }
 }
 
-@Composable fun Traffic(s:BoardState,m:Modifier,c:Color,link:Boolean){
+@Composable fun Traffic(s:BoardState,modifier:Modifier,c:Color,link:Boolean){
     val d=s.data
     var span by rememberSaveable { mutableIntStateOf(1) }
     val alt=tint(if(c==tint(orange)) blue else orange)
-    Plate(m,c,if(link) ({s.goto(Page.Net)}) else null){
+    Plate(modifier,c,if(link) ({s.goto(Page.Net)}) else null){
         Title(Tile.Traffic.glyph(),"네트워크",c) {
             if(link)Txt(d.network,14,p.muted)
-            else listOf(1,5).forEach{ n->Choice(n.toString()+"분",n==span){span=n} }
+            else listOf(1,5).forEach{ n->Choice(n.toString()+"분",on=n==span){span=n} }
             if(link)Glyph(Icons.Rounded.ChevronRight,p.muted,20)
         }
         Spacer(Modifier.height(12.dp))
@@ -378,7 +379,7 @@ internal fun grid(slots:List<Slot>,width:Int):List<List<Slot>> {
                         Glyph(icon,color,17)
                         Txt(if(i==0)"다운로드" else "업로드",13,p.muted)
                     }
-                    Txt(speed(rate),if(LocalCompact.current || link)19 else 25,color,FontWeight.SemiBold)
+                    Txt(speed(rate),if(LocalCompact.current || link)19 else 25,color,weight=FontWeight.SemiBold)
                 }
             }
         }
@@ -392,24 +393,39 @@ internal fun grid(slots:List<Slot>,width:Int):List<List<Slot>> {
     }
 }
 
-@Composable fun Shortcuts(s:BoardState,m:Modifier){
+@Composable fun Shortcuts(s:BoardState,modifier:Modifier){
     val ctx=LocalContext.current
-    Plate(m){
+    Plate(modifier){
         BoxWithConstraints(Modifier.fillMaxSize()){
             val expanded=maxWidth>=900.dp
-            val row=if(expanded)Modifier.fillMaxSize() else Modifier.fillMaxSize().horizontalScroll(rememberScrollState())
-            Row(row,horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
-                if(expanded) {
-                    Txt("빠른 제어",16,p.ink,FontWeight.SemiBold)
-                    Spacer(Modifier.width(8.dp))
+            val split=!expanded && maxWidth>=500.dp && maxHeight>=96.dp
+            @Composable fun connections(button:Modifier) {
+                Choice("Wi-Fi",button,s.data.network=="Wi-Fi",Icons.Rounded.Wifi){ctx.openAction(Intent(Settings.ACTION_WIFI_SETTINGS))}
+                Choice("블루투스",button,icon=Icons.Rounded.Bluetooth){ctx.openAction(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))}
+                Choice("밝기 · 볼륨",button,icon=Icons.Rounded.Tune){s.goto(Page.Control)}
+            }
+            @Composable fun tools(button:Modifier) {
+                Choice("화면 유지",button,s.options.keep,Icons.Rounded.LightMode){s.change(s.options.copy(keep=!s.options.keep))}
+                Choice("앱 서랍",button,icon=Icons.Rounded.Apps){s.goto(Page.Apps)}
+                Choice("기기 설정",button,icon=Icons.Rounded.Settings){ctx.openAction(Intent(Settings.ACTION_SETTINGS))}
+            }
+            val gap=Arrangement.spacedBy(10.dp)
+            if(split){
+                Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterVertically)){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=gap){connections(Modifier.weight(1f))}
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=gap){tools(Modifier.weight(1f))}
                 }
-                val button=if(expanded)Modifier.weight(1f) else Modifier
-                Choice("Wi-Fi",s.data.network=="Wi-Fi",Icons.Rounded.Wifi,button){ctx.openAction(Intent(Settings.ACTION_WIFI_SETTINGS))}
-                Choice("블루투스",icon=Icons.Rounded.Bluetooth,mod=button){ctx.openAction(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))}
-                Choice("밝기 · 볼륨",icon=Icons.Rounded.Tune,mod=button){s.goto(Page.Control)}
-                Choice("화면 유지",s.options.keep,Icons.Rounded.LightMode,button){s.change(s.options.copy(keep=!s.options.keep))}
-                Choice("앱 서랍",icon=Icons.Rounded.Apps,mod=button){s.goto(Page.Apps)}
-                Choice("기기 설정",icon=Icons.Rounded.Settings,mod=button){ctx.openAction(Intent(Settings.ACTION_SETTINGS))}
+            }else{
+                val row=if(expanded)Modifier.fillMaxSize() else Modifier.fillMaxSize().horizontalScroll(rememberScrollState())
+                Row(row,horizontalArrangement=gap,verticalAlignment=Alignment.CenterVertically){
+                    if(expanded) {
+                        Txt("빠른 제어",16,p.ink,weight=FontWeight.SemiBold)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    val button=if(expanded)Modifier.weight(1f) else Modifier
+                    connections(button)
+                    tools(button)
+                }
             }
         }
     }

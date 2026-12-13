@@ -176,9 +176,9 @@ private suspend fun sumTree(ctx: Context,tree: Uri): String {
     }
     Rule()
     Spacer(Modifier.height(10.dp))
-    Txt("폴더별 크기",15,p.ink,FontWeight.SemiBold)
+    Txt("폴더별 크기",15,p.ink,weight=FontWeight.SemiBold)
     Txt("다운로드 폴더나 하위 폴더를 직접 선택하면 문서도 포함합니다. Android가 상위 폴더 선택을 제한할 수 있습니다.",13,p.muted,
-        m=Modifier.padding(vertical=8.dp),lines=4)
+        modifier=Modifier.padding(vertical=8.dp),lines=4)
     Choice(if (tree==null) "로컬 폴더 선택" else "계산 중 · 취소",icon=Icons.Rounded.Folder) {
         if (tree!=null) tree=null
         else try {
@@ -222,11 +222,11 @@ private suspend fun sumTree(ctx: Context,tree: Uri): String {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical=10.dp),
             horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
             if (Build.VERSION.SDK_INT<33) {
-                if (!access.any) Choice("미디어 접근 허용",true) {
+                if (!access.any) Choice("미디어 접근 허용",on=true) {
                     permissions.launch(arrayOf(permission.READ_EXTERNAL_STORAGE))
                 }
             } else {
-                if (!access.fullVisual) Choice(if(access.partial) "선택 변경" else "사진·영상 허용",true) {
+                if (!access.fullVisual) Choice(if(access.partial) "선택 변경" else "사진·영상 허용",on=true) {
                     permissions.launch(if(Build.VERSION.SDK_INT>=34)
                         arrayOf(permission.READ_MEDIA_IMAGES,permission.READ_MEDIA_VIDEO,permission.READ_MEDIA_VISUAL_USER_SELECTED)
                         else arrayOf(permission.READ_MEDIA_IMAGES,permission.READ_MEDIA_VIDEO))

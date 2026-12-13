@@ -173,7 +173,7 @@ private fun Context.openUsageAccess() {
                 Spacer(Modifier.height(10.dp))
                 Txt("접근은 선택 사항입니다. 앱별 통계는 이 화면에서만 계산하며 파일이나 서버에 저장하지 않습니다.",13,p.muted,lines=4)
                 Spacer(Modifier.height(16.dp))
-                Choice("사용 정보 접근 설정",true){ ctx.openUsageAccess() }
+                Choice("사용 정보 접근 설정",on=true){ ctx.openUsageAccess() }
             }
             UsageView.Error -> {
                 Txt("보관된 사용 기록을 읽을 수 없습니다.",14,p.muted,lines=2)
@@ -183,8 +183,8 @@ private fun Context.openUsageAccess() {
                 var limit by remember(days,byStarts,refresh) { mutableIntStateOf(8) }
                 Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Choice("오늘",days==1){ days=1 }
-                    Choice("최근 7일",days==7){ days=7 }
+                    Choice("오늘",on=days==1){ days=1 }
+                    Choice("최근 7일",on=days==7){ days=7 }
                     Choice(if (byStarts) "실행순" else "시간순"){ byStarts=!byStarts }
                     Key(Icons.Rounded.Refresh,"새로고침"){ refresh++ }
                 }
@@ -193,13 +193,13 @@ private fun Context.openUsageAccess() {
                     else view.entries.sortedByDescending { it.ms }
                 }
                 Txt(date(view.from,"M월 d일")+" 00:00 – "+date(view.at,"M월 d일 HH:mm"),13,p.muted,
-                    m=Modifier.padding(vertical=10.dp))
+                    modifier=Modifier.padding(vertical=10.dp))
                 if (ordered.isEmpty()) Txt("이 기간에 확인할 수 있는 사용 기록이 없습니다.",14,p.muted,lines=2)
                 ordered.take(limit).forEach { line ->
                     val elapsed=if (line.ms<MINUTE) (line.ms/1000).toString()+"초" else duration(line.ms)
                     Row(Modifier.fillMaxWidth().padding(vertical=7.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),
                         verticalAlignment=Alignment.CenterVertically) {
-                        Txt(view.names[line.id] ?: line.id,14,p.ink,FontWeight.Medium,Modifier.weight(1f))
+                        Txt(view.names[line.id] ?: line.id,14,p.ink,Modifier.weight(1f),FontWeight.Medium)
                         Txt(elapsed,14,if (!byStarts) p.accent else p.muted)
                         Txt(line.starts.toString()+"회",14,if (byStarts) p.accent else p.muted)
                     }

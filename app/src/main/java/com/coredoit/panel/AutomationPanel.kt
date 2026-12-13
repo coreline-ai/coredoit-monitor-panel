@@ -36,7 +36,7 @@ import androidx.core.content.ContextCompat
     Txt(label,14,p.muted)
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical=8.dp),
         horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        choices.forEach { v-> Choice(if (unit=="분" && v==0)"끄기" else "$v$unit",current==v){select(v)} }
+        choices.forEach { v-> Choice(if (unit=="분" && v==0)"끄기" else "$v$unit",on=current==v){select(v)} }
     }
 }
 
@@ -58,8 +58,8 @@ import androidx.core.content.ContextCompat
     }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
         Txt(if(watching)"백그라운드 측정 중" else "백그라운드 배터리 측정",16,
-            if(watching)p.accent else p.ink,FontWeight.SemiBold,Modifier.weight(1f),lines=2)
-        Choice(if(watching)"측정 종료" else "측정 시작",watching,if(watching)Icons.Rounded.Stop else Icons.Rounded.PlayArrow){
+            if(watching)p.accent else p.ink,Modifier.weight(1f),FontWeight.SemiBold,lines=2)
+        Choice(if(watching)"측정 종료" else "측정 시작",on=watching,icon=if(watching)Icons.Rounded.Stop else Icons.Rounded.PlayArrow){
             when {
                 watching -> ctx.stopService(intent)
                 !o.history && !o.alerts -> ctx.toast("이력 저장이나 임계값 안내를 먼저 켜세요.")
@@ -79,7 +79,7 @@ import androidx.core.content.ContextCompat
     ScrollBody {
         Section("시작 화면",Icons.Rounded.Widgets){
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                startModes.forEach {mode->Choice(mode.title,startPage(r)==mode,mode.icon) {save(r.copy(start=mode.name))} }
+                startModes.forEach {mode->Choice(mode.title,on=startPage(r)==mode,icon=mode.icon) {save(r.copy(start=mode.name))} }
             }
             Spacer(Modifier.height(8.dp))
             Txt("앱을 새로 시작할 때 적용합니다. 기기의 기본 홈 앱은 바뀌지 않습니다.",13,p.muted,lines=2)

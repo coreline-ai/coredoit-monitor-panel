@@ -62,8 +62,8 @@ internal fun ThermalSection(data: Reading) {
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(30.dp)) {
                                 for ((name,c) in group) {
                                     Row(Modifier.weight(1f).heightIn(min=36.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                        Txt(name,14,p.muted,m=Modifier.weight(1f).alignByBaseline(),lines=2)
-                                        Txt(temp(c),15,p.ink,m=Modifier.alignByBaseline())
+                                        Txt(name,14,p.muted,modifier=Modifier.weight(1f).alignByBaseline(),lines=2)
+                                        Txt(temp(c),15,p.ink,modifier=Modifier.alignByBaseline())
                                     }
                                 }
                                 if (group.size < across) Spacer(Modifier.weight(1f))

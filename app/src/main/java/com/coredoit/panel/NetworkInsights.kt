@@ -108,7 +108,7 @@ private suspend fun measureConnection(): ProbeResult = withContext(Dispatchers.I
                     2 -> "약함"
                     1 -> "매우 약함"
                     else -> if(data.network == "Wi-Fi") "신호 정보 없음" else data.network
-                },20,color,FontWeight.SemiBold)
+                },20,color,weight=FontWeight.SemiBold)
             }
             Info("수신 신호",data.wifi ?: "—")
             Info("링크 속도",data.link?.let { "$it Mbps" } ?: "—")
@@ -136,7 +136,7 @@ private suspend fun measureConnection(): ProbeResult = withContext(Dispatchers.I
         Info("다운로드",reading?.let { decimal(it.rate)+" Mbps" } ?: "—",color=p.accent)
         Txt("버튼을 누르면 Cloudflare에 IP가 전달되고 약 3 MB를 받습니다. 모바일 데이터 요금이 발생할 수 있습니다.",13,p.muted,lines=4)
         Spacer(Modifier.height(10.dp))
-        Choice(if (running != null) "측정 중 · 취소" else "3 MB 테스트 시작",running == null) {
+        Choice(if (running != null) "측정 중 · 취소" else "3 MB 테스트 시작",on=running == null) {
             val pending = running
             if (pending != null) {
                 pending.cancel()
@@ -159,10 +159,10 @@ private suspend fun measureConnection(): ProbeResult = withContext(Dispatchers.I
                 }
             }
         }
-        error?.let { Txt(it,13,tint(orange),m=Modifier.padding(top=8.dp),lines=3) }
+        error?.let { Txt(it,13,tint(orange),modifier=Modifier.padding(top=8.dp),lines=3) }
         reading?.let {
             Txt(date(it.measuredAt,"HH:mm:ss")+" · 응답 지연 3회 중앙값, 다운로드는 연결 시간 포함",13,p.muted,
-                m=Modifier.padding(top=8.dp),lines=3)
+                modifier=Modifier.padding(top=8.dp),lines=3)
         }
     }
 }

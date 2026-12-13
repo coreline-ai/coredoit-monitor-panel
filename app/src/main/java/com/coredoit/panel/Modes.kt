@@ -56,7 +56,7 @@ val nightPalette=Palette("야간",Color.Black,Color(0xff140f10),Color(0xffed9876
             val columns=if(maxWidth>=610.dp)2 else 1
             Plate(Modifier.widthIn(max=776.dp).fillMaxWidth().heightIn(max=maxHeight)){
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    Txt("화면 모드",23,p.ink,FontWeight.Bold,Modifier.weight(1f))
+                    Txt("화면 모드",23,p.ink,Modifier.weight(1f),FontWeight.Bold)
                     Key(Icons.Rounded.Close,"닫기",click=close)
                 }
                 Spacer(Modifier.height(10.dp))
@@ -74,7 +74,7 @@ val nightPalette=Palette("야간",Color.Black,Color(0xff140f10),Color(0xffed9876
                                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                                     Glyph(target.icon,color,26)
                                     Column(Modifier.weight(1f)){
-                                        Txt(title,16,p.ink,FontWeight.SemiBold)
+                                        Txt(title,16,p.ink,weight=FontWeight.SemiBold)
                                         Txt(info,13,p.muted)
                                     }
                                     if(active) Glyph(Icons.Rounded.Check,p.accent,18)
@@ -121,12 +121,12 @@ val nightPalette=Palette("야간",Color.Black,Color(0xff140f10),Color(0xffed9876
         val clockWidth=maxWidth
         Column(Modifier.fillMaxWidth().offset(y=(((now/MINUTE)%5-2)*3).toInt().dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-            Txt(date(now,"yyyy년  M월 d일   EEEE"),if(roomy)23 else 15,accent,FontWeight.Medium)
+            Txt(date(now,"yyyy년  M월 d일   EEEE"),if(roomy)23 else 15,accent,weight=FontWeight.Medium)
             Row(verticalAlignment=Alignment.CenterVertically){
-                Txt(time,digits,p.ink,FontWeight.Medium,mono=true)
+                Txt(time,digits,p.ink,weight=FontWeight.Medium,mono=true)
                 if (!night && clockWidth>480.dp) {
                     Spacer(Modifier.width(20.dp))
-                    Txt(date(now,"ss"),(digits*.32f).toInt(),accent,FontWeight.Normal,mono=true)
+                    Txt(date(now,"ss"),(digits*.32f).toInt(),accent,weight=FontWeight.Normal,mono=true)
                 }
             }
             if(!night) Canvas(Modifier.fillMaxWidth(.72f).height(12.dp)){
@@ -139,7 +139,7 @@ val nightPalette=Palette("야간",Color.Black,Color(0xff140f10),Color(0xffed9876
             if(roomy)Spacer(Modifier.height(36.dp))
             Row(horizontalArrangement=Arrangement.spacedBy(if(clockWidth>=720.dp)28.dp else 12.dp),verticalAlignment=Alignment.CenterVertically) {
                 val size=if(clockWidth>=720.dp)20 else 14
-                Txt((data.level?.let { "$it%" } ?: "—")+"  "+data.source,size,p.ink,FontWeight.Medium)
+                Txt((data.level?.let { "$it%" } ?: "—")+"  "+data.source,size,p.ink,weight=FontWeight.Medium)
                 Txt(temp(data.temp),size,p.muted)
                 if(!night && clockWidth>=720.dp){
                     Txt("CPU  "+(data.perf.cpuLoad?.let{"약 $it%"} ?: "—"),size,p.muted)
@@ -148,7 +148,7 @@ val nightPalette=Palette("야간",Color.Black,Color(0xff140f10),Color(0xffed9876
             }
             if(roomy && !night) {
                 Spacer(Modifier.height(30.dp))
-                Choice("화면 유지",s.options.keep,Icons.Rounded.LightMode) { s.change(s.options.copy(keep=!s.options.keep)) }
+                Choice("화면 유지",on=s.options.keep,icon=Icons.Rounded.LightMode) { s.change(s.options.copy(keep=!s.options.keep)) }
             }
         }
     }
@@ -161,9 +161,9 @@ val nightPalette=Palette("야간",Color.Black,Color(0xff140f10),Color(0xffed9876
     ScrollBody{
         Plate(Modifier.fillMaxWidth(),p.accent){
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(20.dp)){
-                Txt(date(time,"HH:mm"),if(LocalCompact.current)42 else 74,p.ink,FontWeight.Bold,mono=true)
+                Txt(date(time,"HH:mm"),if(LocalCompact.current)42 else 74,p.ink,weight=FontWeight.Bold,mono=true)
                 Column(Modifier.weight(1f)){
-                    Txt(date(time,"M월 d일 E요일"),20,p.ink,FontWeight.Medium)
+                    Txt(date(time,"M월 d일 E요일"),20,p.ink,weight=FontWeight.Medium)
                     Txt((s.data.level?.let { "$it%  ·  " } ?: "")+s.data.source,16,p.accent)
                 }
                 if(!LocalCompact.current) Txt("조작은 정차한 상태에서만 하세요.",14,p.muted)

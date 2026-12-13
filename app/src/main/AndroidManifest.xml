@@ -19,7 +19,8 @@
             <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
     </queries>
-    <application android:allowBackup="false" android:label="@string/app_name" android:usesCleartextTraffic="false" android:icon="@mipmap/ic_launcher"
+    <application android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false" android:label="@string/app_name" android:usesCleartextTraffic="false" android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher" android:theme="@style/AppTheme" android:supportsRtl="true">
         <receiver android:name=".ScreenLockAdmin"
             android:label="@string/lock_admin_label"

@@ -80,19 +80,19 @@ fun Tile.defaultColor()=when(this){
     Tile.Favorites,Tile.Gpu->rose
     else->mint
 }
-@Composable fun Txt(s:String,size:Int=15,color:Color=p.ink,weight:FontWeight=FontWeight.Normal,
-                   m:Modifier=Modifier,lines:Int=1,mono:Boolean=false) {
-    Text(s,modifier=m,color=color,fontSize=size.sp,fontWeight=weight,
+@Composable fun Txt(s:String,size:Int,color:Color,modifier:Modifier=Modifier,
+                   weight:FontWeight=FontWeight.Normal,lines:Int=1,mono:Boolean=false) {
+    Text(s,modifier=modifier,color=color,fontSize=size.sp,fontWeight=weight,
         lineHeight=(size*1.32f).sp,maxLines=lines,overflow=TextOverflow.Ellipsis,
         fontFamily=if(mono) FontFamily.Monospace else FontFamily.SansSerif)
 }
 @Composable fun Glyph(i:ImageVector,c:Color=p.muted,size:Int=22,desc:String?=null){
     Icon(i,desc,Modifier.size(size.dp),tint=c)
 }
-@Composable fun Plate(mod:Modifier=Modifier, accent:Color=Color.Transparent, onClick:(()->Unit)?=null, body:@Composable ColumnScope.()->Unit) {
+@Composable fun Plate(modifier:Modifier=Modifier, accent:Color=Color.Transparent, onClick:(()->Unit)?=null, body:@Composable ColumnScope.()->Unit) {
     val shape=RoundedCornerShape(p.radius.dp)
     val start=if(accent.alpha==0f) p.surface else lerp(p.surface,accent,.06f)
-    Column(mod.clip(shape).background(Brush.linearGradient(listOf(start,p.surface,p.surface)))
+    Column(modifier.clip(shape).background(Brush.linearGradient(listOf(start,p.surface,p.surface)))
         .border(1.dp,p.line,shape).then(if(onClick!=null) Modifier.clickable(onClick=onClick) else Modifier)
         .padding(if(LocalCompact.current) 14.dp else 20.dp),content=body)
 }
@@ -100,31 +100,31 @@ fun Tile.defaultColor()=when(this){
     Row(Modifier.fillMaxWidth().heightIn(min=26.dp),verticalAlignment=Alignment.CenterVertically){
         Glyph(icon,color,22)
         Spacer(Modifier.width(8.dp))
-        Txt(label,if(LocalCompact.current) 15 else 17,p.ink,FontWeight.SemiBold,Modifier.weight(1f))
+        Txt(label,if(LocalCompact.current) 15 else 17,p.ink,Modifier.weight(1f),FontWeight.SemiBold)
         extra()
         if(arrow) Glyph(Icons.Rounded.ChevronRight,p.muted,20)
     }
 }
-@Composable fun Choice(text:String,on:Boolean=false,icon:ImageVector?=null,mod:Modifier=Modifier,click:()->Unit){
-    Row(mod.heightIn(min=44.dp).clip(RoundedCornerShape(14.dp))
+@Composable fun Choice(text:String,modifier:Modifier=Modifier,on:Boolean=false,icon:ImageVector?=null,click:()->Unit){
+    Row(modifier.heightIn(min=44.dp).clip(RoundedCornerShape(14.dp))
         .background(if(on) p.accent.copy(alpha=.15f) else p.secondary)
         .clickable(onClick=click).padding(horizontal=14.dp,vertical=8.dp),
         horizontalArrangement=Arrangement.spacedBy(7.dp,Alignment.CenterHorizontally),
         verticalAlignment=Alignment.CenterVertically) {
         val c=if(on) p.accent else p.ink
         if(icon!=null) Glyph(icon,c,19)
-        Txt(text,14,c,FontWeight.Medium)
+        Txt(text,14,c,weight=FontWeight.Medium)
     }
 }
 @Composable fun Key(icon:ImageVector,desc:String,enabled:Boolean=true,c:Color=p.ink,click:()->Unit) {
     IconButton(click,enabled=enabled) { Glyph(icon,if(enabled)c else p.muted.copy(.3f),22,desc) }
 }
-@Composable fun Info(key:String,value:String,icon:ImageVector?=null,mod:Modifier=Modifier,color:Color=p.ink){
-    Row(mod.fillMaxWidth().heightIn(min=34.dp),verticalAlignment=Alignment.CenterVertically,
+@Composable fun Info(key:String,value:String,modifier:Modifier=Modifier,icon:ImageVector?=null,color:Color=p.ink){
+    Row(modifier.fillMaxWidth().heightIn(min=34.dp),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(9.dp)) {
         if(icon!=null) Glyph(icon,p.muted,18)
-        Txt(key,14,p.muted,m=Modifier.weight(.37f))
-        Box(Modifier.weight(.63f),contentAlignment=Alignment.CenterEnd){ Txt(value,15,color,FontWeight.Medium,lines=2) }
+        Txt(key,14,p.muted,modifier=Modifier.weight(.37f))
+        Box(Modifier.weight(.63f),contentAlignment=Alignment.CenterEnd){ Txt(value,15,color,weight=FontWeight.Medium,lines=2) }
     }
 }
 @Composable fun Rule()=HorizontalDivider(thickness=1.dp,color=p.line)
@@ -139,9 +139,9 @@ val deviceModel=Build.MODEL.removePrefix("Lenovo ").let {
         contentDescription=null, modifier=Modifier.size(if(LocalCompact.current)30.dp else 42.dp))
 }
 
-@Composable fun Meter(n:Int?,accent:Color,mod:Modifier){
+@Composable fun Meter(n:Int?,accent:Color,modifier:Modifier){
     val track=p.ink.copy(alpha=.105f)
-    BoxWithConstraints(mod,contentAlignment=Alignment.Center) {
+    BoxWithConstraints(modifier,contentAlignment=Alignment.Center) {
         val diameter=min(maxWidth.value,maxHeight.value*1.1f)
         Canvas(Modifier.size(diameter.dp)) {
             val d=size.minDimension
@@ -163,18 +163,18 @@ val deviceModel=Build.MODEL.removePrefix("Lenovo ").let {
             }
         }
         Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.offset(y=(diameter*.035f).dp)){
-            Txt(n?.toString() ?: "—",(diameter*(if(n==100).236 else .285)).toInt().coerceIn(19,68),p.ink,FontWeight.SemiBold)
-            if(n!=null) Txt("%",(diameter*.127f).toInt().coerceIn(12,29),accent,FontWeight.Medium,Modifier.offset(y=(diameter*.044f).dp))
+            Txt(n?.toString() ?: "—",(diameter*(if(n==100).236 else .285)).toInt().coerceIn(19,68),p.ink,weight=FontWeight.SemiBold)
+            if(n!=null) Txt("%",(diameter*.127f).toInt().coerceIn(12,29),accent,Modifier.offset(y=(diameter*.044f).dp),FontWeight.Medium)
         }
     }
 }
 
 data class Trace(val values:List<Pair<Long,Double?>>,val c:Color)
-@Composable fun Graph(series:List<Trace>,now:Long,span:Long,mod:Modifier,gap:Long=15_000L,base:Double=0.0,limit:Double?=null){
+@Composable fun Graph(series:List<Trace>,now:Long,span:Long,modifier:Modifier,gap:Long=15_000L,base:Double=0.0,limit:Double?=null){
     val grid=p.line
     val bars=LocalBars.current
     val maxV=limit ?: max(base+1, (series.flatMap { it.values }.mapNotNull { it.second }.maxOrNull() ?: 0.0)*1.16)
-    Canvas(mod){
+    Canvas(modifier){
         val w=size.width; val h=size.height-6.dp.toPx()
         for(i in 0..4) drawLine(grid,Offset(0f,3.dp.toPx()+i*h/4),Offset(w,3.dp.toPx()+i*h/4),1.dp.toPx())
         for(i in 0..6) drawLine(grid.copy(alpha=.045f),Offset(i*w/6,0f),Offset(i*w/6,h),1.dp.toPx())

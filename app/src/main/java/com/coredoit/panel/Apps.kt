@@ -78,7 +78,7 @@ private fun Context.start(app:Launch) {
             OutlinedTextField(query,{query=it},Modifier.weight(1f),singleLine=true,shape=RoundedCornerShape(16.dp),
                 placeholder={Txt("앱 검색",15,p.muted)},leadingIcon={Glyph(Icons.Rounded.Search)},
                 trailingIcon={ if(query.isNotEmpty())Key(Icons.Rounded.Close,"검색어 지우기"){query=""} })
-            Choice(if(stars)"전체 앱" else "즐겨찾기",stars,Icons.Rounded.Star){stars=!stars}
+            Choice(if(stars)"전체 앱" else "즐겨찾기",on=stars,icon=Icons.Rounded.Star){stars=!stars}
         }
         val results=entries?.filter { (!stars||it.id in favorites) && it.label.contains(query.trim(),true) }
         if(results.isNullOrEmpty()) Txt(if(entries==null)"앱을 불러오는 중입니다." else if(stars)"앱의 별표를 눌러 즐겨찾기에 추가하세요." else "일치하는 앱이 없습니다.",16,p.muted,lines=2)
@@ -89,7 +89,7 @@ private fun Context.start(app:Launch) {
                 Box(Modifier.height(136.dp).clip(RoundedCornerShape(18.dp)).background(p.surface).clickable {ctx.start(app)}) {
                     Column(Modifier.align(Alignment.Center).padding(horizontal=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
                         LaunchIcon(app)
-                        Txt(app.label,14,p.ink,FontWeight.Medium,lines=2)
+                        Txt(app.label,14,p.ink,weight=FontWeight.Medium,lines=2)
                     }
                     Box(Modifier.align(Alignment.TopEnd)){
                         Key(if(f) Icons.Rounded.Star else Icons.Rounded.StarBorder,app.label+" 즐겨찾기",c=if(f)tint(orange) else p.muted){
@@ -101,18 +101,18 @@ private fun Context.start(app:Launch) {
         }
     }
 }
-@Composable fun FavoriteTile(s:BoardState,m:Modifier){
+@Composable fun FavoriteTile(s:BoardState,modifier:Modifier){
     val all=apps()
     val list=all?.filter { it.id in s.options.favorites }.orEmpty()
     val ctx=LocalContext.current
-    Plate(m,onClick={s.goto(Page.Apps)}) {
+    Plate(modifier,onClick={s.goto(Page.Apps)}) {
         Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)){
             Glyph(Icons.Rounded.Star,tint(orange))
             if(list.isEmpty())Txt("앱에서 즐겨찾기 추가",14,p.muted)
             list.forEach { app->
                 Column(Modifier.width(74.dp).clickable {ctx.start(app)},horizontalAlignment=Alignment.CenterHorizontally){
                     LaunchIcon(app,35)
-                    Txt(app.label,12)
+                    Txt(app.label,12,p.ink)
                 }
             }
         }
@@ -151,7 +151,7 @@ private fun Context.start(app:Launch) {
                                         horizontalAlignment=Alignment.CenterHorizontally,
                                         verticalArrangement=Arrangement.spacedBy(12.dp,Alignment.CenterVertically)) {
                                         LaunchIcon(app,60)
-                                        Txt(app.label,16,p.ink,FontWeight.SemiBold,lines=2)
+                                        Txt(app.label,16,p.ink,weight=FontWeight.SemiBold,lines=2)
                                     }
                                 }
                             }
@@ -163,7 +163,7 @@ private fun Context.start(app:Launch) {
             }
         }
         Spacer(Modifier.height(14.dp))
-        Choice("전체 앱 열기",true,Icons.Rounded.Apps) { s.goto(Page.Apps) }
+        Choice("전체 앱 열기",on=true,icon=Icons.Rounded.Apps) { s.goto(Page.Apps) }
     }
 }
 
@@ -229,20 +229,19 @@ private fun Context.setCandidate(add:Boolean) {
                 HomeState.Candidate -> "홈 앱 후보로 등록됨"
                 HomeState.Current -> "이 앱이 기본 홈입니다"
                 HomeState.Unknown -> "기본 홈을 확인할 수 없습니다"
-            },17,p.accent,FontWeight.SemiBold)
+            },17,p.accent,weight=FontWeight.SemiBold)
             Txt(when (status) {
                 HomeState.Current -> "원래 홈으로 돌아가려면 먼저 Android에서 다른 홈을 선택하세요. 이후 이 화면에서 홈 후보를 해제할 수 있습니다."
                 HomeState.Candidate -> "Android 설정에서 원하는 홈 앱을 직접 선택하세요. 후보에서 해제해도 이 앱의 즐겨찾기는 유지됩니다."
                 HomeState.Unknown -> "Android 설정에서 기본 홈을 확인하세요. 현재 홈이 확인되기 전에는 후보를 해제하지 않습니다."
                 else -> "홈을 바꾸지 않아도 런처를 사용할 수 있습니다. 기본 홈으로 쓰려면 후보로 추가한 다음 Android 설정에서 직접 선택하세요."
-            },14,p.muted,m=Modifier.padding(vertical=10.dp),lines=5)
+            },14,p.muted,modifier=Modifier.padding(vertical=10.dp),lines=5)
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 when(status) {
                     null -> Unit
                     HomeState.Disabled -> Choice("홈 후보 추가",icon=Icons.Rounded.Add) { ctx.setCandidate(true);refresh++ }
                     else -> {
-                        Choice(if(status==HomeState.Current)"다른 홈 선택" else "기본 홈 설정",true,
-                            Icons.Rounded.Settings) { ctx.openHomeSettings() }
+                        Choice(if(status==HomeState.Current)"다른 홈 선택" else "기본 홈 설정",on=true,icon=Icons.Rounded.Settings) { ctx.openHomeSettings() }
                         if(status==HomeState.Candidate) Choice("후보 해제") { ctx.setCandidate(false);refresh++ }
                     }
                 }

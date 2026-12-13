@@ -56,9 +56,14 @@ class MainActivity: ComponentActivity() {
         }
         val battery = valid.filter { it.onBattery }
         val loads = battery.mapNotNull { it.perf.cpuLoad }
+        val config = model.options.value
+        val effectiveInterval = intervalFor(config?.interval ?: 2,config?.rules?.saver==true,data.now.level,data.now.plugged)
+        val longestRun = longestBatteryRunMs(data.series.map {
+            it.uptime to (it.onBattery && it.perf.cpuLoad!=null && (it.perf.gpuMHz!=null || it.perf.gpuLoad!=null))
+        },effectiveInterval)
         val last = data.now.perf
         writer.println(prefix + "CoredoitPanelPerf samples=" + valid.size + " onBattery=" + battery.size +
-            " batteryCpuRange=" + loads.minOrNull() + ".." + loads.maxOrNull() +
+            " batterySpanMs=" + longestRun + " batteryCpuRange=" + loads.minOrNull() + ".." + loads.maxOrNull() +
             " cpu=" + last.cpuLoad + " cores=" + last.measured.size + " gpuMHz=" + last.gpuMHz)
     }
 

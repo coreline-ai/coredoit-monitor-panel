@@ -63,8 +63,8 @@ private val Board.endRow get()=tiles.maxOf { val c=checkNotNull(it.cell);c.y+c.r
         Txt("카드를 끌어 옮기고 오른쪽 아래 모서리로 크기를 조절하세요. 좁은 화면은 위치 순으로 다시 정렬됩니다.",13,p.muted,lines=2)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            Choice("위젯 추가",add,Icons.Rounded.Add){add=!add}
-            Txt(tile.type.title+"   "+tile.width+" × "+pos.rows,14,p.accent,FontWeight.SemiBold,Modifier.padding(horizontal=12.dp))
+            Choice("위젯 추가",on=add,icon=Icons.Rounded.Add){add=!add}
+            Txt(tile.type.title+"   "+tile.width+" × "+pos.rows,14,p.accent,Modifier.padding(horizontal=12.dp),FontWeight.SemiBold)
             Key(Icons.AutoMirrored.Rounded.ArrowBack,"왼쪽",pos.x>0){change(x=pos.x-1)}
             Key(Icons.AutoMirrored.Rounded.ArrowForward,"오른쪽",pos.x+tile.width<12){change(x=pos.x+1)}
             Key(Icons.Rounded.ArrowUpward,"위",pos.y>0){change(y=pos.y-1)}
@@ -145,8 +145,8 @@ private val Board.endRow get()=tiles.maxOf { val c=checkNotNull(it.cell);c.y+c.r
                             Row(Modifier.align(Alignment.CenterStart).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,
                                 horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 Glyph(item.type.glyph(),color,20)
-                                Txt(item.type.title,14,p.ink,FontWeight.Medium,Modifier.weight(1f))
-                                if(dx*w>220.dp)Txt("$w × $h",13,p.muted,m=Modifier.padding(end=25.dp))
+                                Txt(item.type.title,14,p.ink,Modifier.weight(1f),FontWeight.Medium)
+                                if(dx*w>220.dp)Txt("$w × $h",13,p.muted,modifier=Modifier.padding(end=25.dp))
                             }
                             Box(Modifier.align(Alignment.BottomEnd).padding(6.dp)){ Glyph(Icons.Rounded.OpenInFull,color,19) }
                         }

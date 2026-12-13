@@ -42,8 +42,8 @@ import android.view.KeyEvent
 @Composable fun ScrollBody(content:@Composable ColumnScope.()->Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(16.dp),content=content)
 }
-@Composable fun Section(title:String,icon:ImageVector,mod:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
-    Plate(mod.fillMaxWidth()) {
+@Composable fun Section(title:String,icon:ImageVector,modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
+    Plate(modifier.fillMaxWidth()) {
         Title(icon,title)
         Spacer(Modifier.height(14.dp))
         Rule()
@@ -51,7 +51,7 @@ import android.view.KeyEvent
         content()
     }
 }
-@Composable fun BatteryGraph(s:BoardState,m:Modifier,color:Color,heat:Boolean,link:Boolean){
+@Composable fun BatteryGraph(s:BoardState,modifier:Modifier,color:Color,heat:Boolean,link:Boolean){
     var span by rememberSaveable { mutableIntStateOf(1) }
     val d=s.data
     val value=if(heat) temp(d.temp) else (d.level?.toString()?.plus("%") ?: "—")
@@ -60,13 +60,13 @@ import android.view.KeyEvent
         else s.records.map { it.minute*MINUTE to (if(heat)it.temp else it.level?.toDouble()) }
     val minValue=if(heat) min(20.0,series.mapNotNull{ it.second }.minOrNull()?.minus(1) ?: 20.0) else 0.0
     val maxValue=if(heat)max(45.0,series.mapNotNull{ it.second }.maxOrNull()?.plus(1) ?: 45.0) else 100.0
-    Plate(m,color,if(link)({s.goto(Page.Power)}) else null) {
+    Plate(modifier,color,if(link)({s.goto(Page.Power)}) else null) {
         Title(metric.glyph(),metric.title,color,link)
         Spacer(Modifier.height(8.dp))
-        Txt(value,29,color,FontWeight.Bold)
+        Txt(value,29,color,weight=FontWeight.Bold)
         if(!link && s.options.history){
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                listOf(1 to "실시간",60 to "1시간",1440 to "24시간").forEach { (n,label)->Choice(label,n==span){span=n} }
+                listOf(1 to "실시간",60 to "1시간",1440 to "24시간").forEach { (n,label)->Choice(label,on=n==span){span=n} }
             }
         }
         Graph(listOf(Trace(series,color)),d.time,span*MINUTE,Modifier.fillMaxWidth().weight(1f).padding(vertical=8.dp),if(span==1)15_000 else 90_000,minValue,maxValue)
@@ -189,7 +189,7 @@ import android.view.KeyEvent
             Section(a.getString(R.string.panel_brightness,a.getString(R.string.app_name)),Icons.Rounded.LightMode,m){
                 Info("현재 설정",if(bright<0)"시스템 기본값" else (bright*100).roundToInt().toString()+"%")
                 Slider(if(bright<0)sys else bright,{ bright=it;a.brightness(it) },valueRange=.03f..1f)
-                Choice("시스템 밝기 따르기",bright<0){ bright=-1f;a.brightness(-1f) }
+                Choice("시스템 밝기 따르기",on=bright<0){ bright=-1f;a.brightness(-1f) }
                 Toggle("화면 켜 두기",s.options.keep){s.change(s.options.copy(keep=it))}
                 Txt("이 앱이 보이는 동안만 적용됩니다.",14,p.muted)
             }
@@ -224,7 +224,7 @@ import android.view.KeyEvent
                 Triple("앱 관리",Icons.Rounded.Apps,Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))
             items.chunked(if(LocalCompact.current)2 else 3).forEach { group->
                 Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    group.forEach { (name,icon,intent)->Choice(name,icon=icon,mod=Modifier.weight(1f)){a.openAction(Intent(intent))} }
+                    group.forEach { (name,icon,intent)->Choice(name,icon=icon,modifier=Modifier.weight(1f)){a.openAction(Intent(intent))} }
                 }
             }
         }

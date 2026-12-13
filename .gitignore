@@ -9,3 +9,9 @@ local.properties
 /dist/
 /build/
 *.log
+.DS_Store
+*.apk
+*.aab
+*.pem
+.env
+.env.*

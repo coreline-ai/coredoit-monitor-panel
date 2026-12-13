@@ -90,4 +90,11 @@ class PerformanceTest {
         assertEquals(custom,upgradeHome(custom,true))
         assertEquals(upgraded,Layout.parse(upgraded.export()))
     }
+    @Test fun usbVerificationExcludesChargingAndSuspendedIntervals() {
+        val series = listOf(0L to true, 2000L to true, 4000L to false,
+            6000L to true, 8000L to true, 10000L to true, 50000L to true)
+        assertEquals(4000L, longestBatteryRunMs(series, 2))
+        assertEquals(0L, longestBatteryRunMs(emptyList(), 2))
+        assertEquals(0L, longestBatteryRunMs(listOf(0L to false,10000L to true),10))
+    }
 }

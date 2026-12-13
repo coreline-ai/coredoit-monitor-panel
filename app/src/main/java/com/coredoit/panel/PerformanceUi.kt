@@ -58,19 +58,19 @@ fun PerformanceTile(s: BoardState, modifier: Modifier, tile: Tile, c: Color, lin
 
     Plate(modifier,c,if(link) ({ s.goto(Page.Device) }) else null) {
         Title(tile.glyph(),title,c,link) {
-            if (link) Txt(if (cpu && percent) "추정" else model,13,p.muted,m=Modifier.widthIn(max=112.dp))
+            if (link) Txt(if (cpu && percent) "추정" else model,13,p.muted,modifier=Modifier.widthIn(max=112.dp))
             else {
                 if (!cpu && current.gpuLoadSupported && current.gpuMHz != null) {
                     Choice(if (frequency) "%" else "MHz") { frequency=!frequency }
                 }
-                listOf(1,5).forEach { n -> Choice(n.toString()+"분",span==n){span=n} }
+                listOf(1,5).forEach { n -> Choice(n.toString()+"분",on=span==n){span=n} }
             }
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            Txt(v?.toString() ?: "—",34,c,FontWeight.Bold,Modifier.alignByBaseline())
-            if (v!=null) Txt(unit,18,c,FontWeight.Medium,Modifier.alignByBaseline())
+            Txt(v?.toString() ?: "—",34,c,Modifier.alignByBaseline(),FontWeight.Bold)
+            if (v!=null) Txt(unit,18,c,Modifier.alignByBaseline(),FontWeight.Medium)
             Spacer(Modifier.width(3.dp))
             val hint = when {
                 cpu && percent && v == null -> "표본 수집 중"
@@ -81,9 +81,9 @@ fun PerformanceTile(s: BoardState, modifier: Modifier, tile: Tile, c: Color, lin
                 else -> current.gpuMHz?.let { "$it MHz" } ?: model
             }
             val heat=chipTemp(LocalZones.current.orEmpty(),cpu)
-            Txt(hint,13,p.muted,m=Modifier.weight(1f).alignByBaseline())
+            Txt(hint,13,p.muted,modifier=Modifier.weight(1f).alignByBaseline())
             if(heat!=null && (!link || LocalConfiguration.current.screenWidthDp>1050))
-                Txt(temp(heat),14,c,FontWeight.Medium,Modifier.alignByBaseline())
+                Txt(temp(heat),14,c,Modifier.alignByBaseline(),FontWeight.Medium)
         }
         if (peak != null) {
             Graph(listOf(Trace(series,c)),now,window,
@@ -128,7 +128,7 @@ fun PerformanceSection(s: BoardState) {
     Plate(Modifier.fillMaxWidth()) {
         Title(Icons.Rounded.Memory,"코어별 상태",tint(orange)) {
             if (!LocalCompact.current) Txt("표본 평균 · 최고    ",13,p.muted)
-            listOf(1,5).forEach { n -> Choice(n.toString()+"분",span==n) { span=n } }
+            listOf(1,5).forEach { n -> Choice(n.toString()+"분",on=span==n) { span=n } }
         }
         Spacer(Modifier.height(14.dp))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -139,13 +139,13 @@ fun PerformanceSection(s: BoardState) {
                     Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                         group.forEach { (index,core) ->
                             Column(Modifier.weight(1f).background(p.secondary,RoundedCornerShape(13.dp)).padding(12.dp)) {
-                                Txt("CPU $index",13,p.muted,FontWeight.Medium)
+                                Txt("CPU $index",13,p.muted,weight=FontWeight.Medium)
                                 Spacer(Modifier.height(4.dp))
                                 Txt(when {
                                     core.parked -> "대기"
                                     core.active != null -> core.active.toString()+"%"
                                     else -> "—"
-                                },21,if(core.parked)p.muted else tint(orange),FontWeight.SemiBold)
+                                },21,if(core.parked)p.muted else tint(orange),weight=FontWeight.SemiBold)
                                 Txt(core.mhz?.let { "$it MHz" } ?: "—",14,p.ink)
                                 val load = data.perf.idleSupported
                                 val points = recent.map { sample ->
@@ -160,7 +160,7 @@ fun PerformanceSection(s: BoardState) {
                                     val unit=if(load)"%" else " MHz"
                                     Txt("평균 "+stats.average+unit,12,p.muted)
                                     Txt("최고 "+stats.max+unit,12,p.muted)
-                                } else Txt("표본 대기",12,p.muted,m=Modifier.padding(top=10.dp))
+                                } else Txt("표본 대기",12,p.muted,modifier=Modifier.padding(top=10.dp))
                             }
                         }
                         repeat(across-group.size) { Spacer(Modifier.weight(1f)) }
@@ -171,7 +171,7 @@ fun PerformanceSection(s: BoardState) {
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
             Txt(s.sampleInterval.toString()+"초 간격",14,p.muted)
-            Txt("가동 시간  "+duration(data.uptime),14,p.muted,m=Modifier.weight(1f))
+            Txt("가동 시간  "+duration(data.uptime),14,p.muted,modifier=Modifier.weight(1f))
             if (!LocalCompact.current) Txt("마지막 측정  "+date(data.time,"HH:mm:ss"),14,p.muted)
         }
     }
