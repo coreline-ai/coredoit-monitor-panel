@@ -92,14 +92,39 @@ internal sealed interface UsageView {
 }
 
 @Suppress("DEPRECATION")
-internal suspend fun queryUsage(context: Context,days: Int,includeLabels: Boolean=true): UsageView {
-    if (!canQueryApps(context)) return UsageView.Denied
-    val service=context.getSystemService(UsageStatsManager::class.java)
-    val pm=context.packageManager
-    val launchers=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
-        .filter { it.activityInfo.exported }.associateBy { it.activityInfo.packageName }
+private fun appLaunchers(context:Context)=context.packageManager
+    .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
+    .filter { it.activityInfo.exported }.associateBy { it.activityInfo.packageName }
+
+internal suspend fun queryUsage(
+    context:Context,days:Int,includeLabels:Boolean=true,refresh:Boolean=false
+):UsageView {
+    if(!canQueryApps(context)) {
+        ScanReads.clearApps()
+        return UsageView.Denied
+    }
     val now=System.currentTimeMillis()
     val start=usageStart(now,days,ZoneId.systemDefault())
+    val raw=ScanReads.usage.get(start,refresh) { readUsage(context,start,now) }
+    val result=if(includeLabels && raw is UsageView.Stats) {
+        val pm=context.packageManager
+        val launchers=appLaunchers(context)
+        raw.copy(names=raw.entries.associate { line->
+            currentCoroutineContext().ensureActive()
+            line.id to runCatching { launchers[line.id]?.loadLabel(pm)?.toString()?.take(160) }
+                .getOrNull().orEmpty().ifBlank { line.id }
+        })
+    } else raw
+    if(!canQueryApps(context)) {
+        ScanReads.clearApps()
+        return UsageView.Denied
+    }
+    return result
+}
+
+private suspend fun readUsage(context:Context,start:Long,now:Long):UsageView {
+    val service=context.getSystemService(UsageStatsManager::class.java)
+    val launchers=appLaunchers(context)
     // Read a little before midnight so an app already open at midnight counts
     // for the time but not as a new start. All durations are clipped to range.
     val ledger=UsageLedger(start,now)
@@ -126,12 +151,7 @@ internal suspend fun queryUsage(context: Context,days: Int,includeLabels: Boolea
         since=end
     }
     ledger.breakAt(now)
-    val lines=ledger.lines()
-    val names=if (!includeLabels) emptyMap() else lines.associate { line ->
-        currentCoroutineContext().ensureActive()
-        line.id to runCatching { launchers[line.id]?.loadLabel(pm)?.toString() }.getOrNull().orEmpty().ifBlank { line.id }
-    }
-    return UsageView.Stats(lines,names,start,now)
+    return UsageView.Stats(ledger.lines(),emptyMap(),start,now)
 }
 
 internal fun Context.openUsageAccess() {
@@ -152,7 +172,7 @@ internal fun Context.openUsageAccess() {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             value=UsageView.Checking
             value=try {
-                withContext(Dispatchers.IO) { queryUsage(ctx,days) }
+                withContext(Dispatchers.IO) { queryUsage(ctx,days,refresh=refresh>0) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: SecurityException) {

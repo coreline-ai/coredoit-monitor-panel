@@ -73,12 +73,14 @@ internal fun Context.mediaAccess(): MediaAccess {
         Build.VERSION.SDK_INT>=34 && allowed(permission.READ_MEDIA_VISUAL_USER_SELECTED))
 }
 
-private data class MediaReport(
-    val access: MediaAccess, val rows: List<Pair<String,String>> = emptyList(), val checking: Boolean = false
+internal data class MediaReport(
+    val access: MediaAccess, val rows: List<Pair<String,String>> = emptyList(), val checking: Boolean = false,
+    val complete:Boolean=false
 )
 
 private suspend fun mediaReport(ctx: Context,access: MediaAccess): MediaReport {
     if (!access.any) return MediaReport(access)
+    var complete=access.fullVisual && access.audio
     val data=mutableListOf<Pair<String,String>>()
     val volume=MediaStore.VOLUME_EXTERNAL_PRIMARY
     suspend fun category(label: String,uri: Uri,allowed: Boolean,download: Boolean=false) {
@@ -95,11 +97,13 @@ private suspend fun mediaReport(ctx: Context,access: MediaAccess): MediaReport {
                     currentCoroutineContext().ensureActive()
                     tally.include(if (rows.isNull(0)) null else rows.getLong(0))
                 }
+                if(tally.unknown>0) complete=false
                 tally.label()
-            } ?: "조회 불가"
+            } ?: run { complete=false;"조회 불가" }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            complete=false
             "조회 불가"
         }
         data+=label to value
@@ -108,7 +112,7 @@ private suspend fun mediaReport(ctx: Context,access: MediaAccess): MediaReport {
     category("동영상",MediaStore.Video.Media.getContentUri(volume),access.movies || access.partial)
     category("오디오",MediaStore.Audio.Media.getContentUri(volume),access.audio)
     category("다운로드 내 항목",MediaStore.Files.getContentUri(volume),true,download=true)
-    return MediaReport(access,data)
+    return MediaReport(access,data,complete=complete)
 }
 
 // Only query IDs, types and lengths under the tree explicitly selected in
@@ -200,7 +204,20 @@ private suspend fun sumTree(ctx: Context,tree: Uri): String {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val access=ctx.mediaAccess()
             value=MediaReport(access,checking=true)
-            value=withContext(Dispatchers.IO) { mediaReport(ctx,access) }
+            value=withContext(Dispatchers.IO) {
+                val report=if(access.any)
+                    ScanReads.media.get(access,refresh>0,cacheable=access.fullVisual && access.audio) { mediaReport(ctx,access) }
+                else {
+                    ScanReads.clearMedia()
+                    mediaReport(ctx,access)
+                }
+                val current=ctx.mediaAccess()
+                if(current==access) report
+                else {
+                    ScanReads.clearMedia()
+                    MediaReport(current)
+                }
+            }
         }
     }
     val access=report.access

@@ -16,7 +16,6 @@ import androidx.room.Database
 import java.net.Inet4Address
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-import kotlin.math.roundToInt
 
 @Entity
 data class Record(@PrimaryKey val minute: Long, val level: Int?, val temp: Double?, val plugged: Boolean,
@@ -47,7 +46,7 @@ data class Reading(
     val down: Long? = null, val up: Long? = null, val network: String = "—",
     val ip: String = "—", val wifi: String? = null, val link: Int? = null,
     val thermal: String = "—", val volume: Int = 0, val maxVolume: Int = 0,
-    val perf: Performance = Performance(), val onBattery: Boolean = false
+    val perf: Performance = Performance(), val onBattery: Boolean = false, val rejected:Int=0
 ) {
     val ramPercent get() = percent(total - available,total)
     val storagePercent get() = percent(storage - free,storage)
@@ -69,9 +68,19 @@ class Sensors(private val app: Context, val records: Records) {
     @Suppress("DEPRECATION")
     private fun read(last: Reading?, monitor: PerformanceReader): Reading {
         val t = SystemClock.elapsedRealtime()
-        val battery = app.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val battery = runCatching { app.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull()
         fun extra(key: String) = battery?.getIntExtra(key,Int.MIN_VALUE)?.takeUnless { it == Int.MIN_VALUE }
-        val level = extra(EXTRA_LEVEL)?.takeIf { it>=0 }?.let { percent(it.toLong(),(extra(EXTRA_SCALE) ?: 0).toLong()) }
+        val level = validLevel(extra(EXTRA_LEVEL),extra(EXTRA_SCALE))
+        val raw=runCatching { bm.getIntProperty(BATTERY_PROPERTY_CURRENT_NOW) }.getOrNull()
+        val ma=validMilliamps(raw)
+        val mv=extra(EXTRA_VOLTAGE)?.takeIf { it in 1000..30_000 }
+        val temperature=extra(EXTRA_TEMPERATURE)?.takeIf { it in -400..1000 }?.div(10.0)
+        val rejected=listOf(
+            extra(EXTRA_LEVEL)!=null && level==null,
+            extra(EXTRA_TEMPERATURE)!=null && temperature==null,
+            extra(EXTRA_VOLTAGE)!=null && mv==null,
+            raw!=null && raw!=Int.MIN_VALUE && raw !in -30_000_000..30_000_000
+        ).count { it }
         val charging = (extra(EXTRA_PLUGGED) ?: 0) != 0
         val supply = when (extra(EXTRA_PLUGGED)) {
             BATTERY_PLUGGED_AC -> "AC"
@@ -106,10 +115,7 @@ class Sensors(private val app: Context, val records: Records) {
         val thermal = runCatching { listOf("정상","약간 따뜻함","중간","높음","매우 높음","위험","종료 단계").getOrNull(pm.currentThermalStatus) }.getOrNull()
         return Reading(
             uptime=t, level=level, source=label, plugged=charging,
-            temp=extra(EXTRA_TEMPERATURE)?.takeIf { it in -400..1000 }?.div(10.0),
-            voltage=extra(EXTRA_VOLTAGE)?.takeIf { it > 0 },
-            current=runCatching { bm.getIntProperty(BATTERY_PROPERTY_CURRENT_NOW) }.getOrNull()
-                ?.takeUnless { it==Int.MIN_VALUE || it==0 }?.let { (it/1000.0).roundToInt() },
+            temp=temperature,voltage=mv,current=ma,rejected=rejected,
             untilFull=if (charging) runCatching { bm.computeChargeTimeRemaining() }.getOrNull()?.takeIf { it>0 } else null,
             total=memory.totalMem,available=memory.availMem,
             storage=disk.totalBytes,free=disk.availableBytes,
@@ -117,8 +123,8 @@ class Sensors(private val app: Context, val records: Records) {
             ip=ip ?: "—",network=kind,thermal=thermal ?: "정보 없음",
             wifi=wifiInfo?.rssi?.takeIf { it in -126..-1 }?.let { "$it dBm" },
             link=wifiInfo?.linkSpeed?.takeIf { it>0 },
-            volume=audio.getStreamVolume(AudioManager.STREAM_MUSIC),
-            maxVolume=audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+            volume=runCatching { audio.getStreamVolume(AudioManager.STREAM_MUSIC) }.getOrDefault(0),
+            maxVolume=runCatching { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }.getOrDefault(0),
             perf=monitor.read(),onBattery=extra(EXTRA_PLUGGED)==0
         )
     }
@@ -130,8 +136,19 @@ class Sensors(private val app: Context, val records: Records) {
         var prev: Reading? = null
         var failed = false
         while (currentCoroutineContext().isActive) {
-            val next = read(prev,monitor)
+            val started=SystemClock.elapsedRealtime()
+            val next=try { read(prev,monitor) }
+            catch (e:CancellationException) { throw e }
+            catch (_:Exception) {
+                Sampling.stats=Sampling.stats.failure()
+                Sampling.failures.value=Sampling.stats.readFailures
+                // Don't store invented levels or zeroes, or bridge network deltas.
+                prev=null
+                delay(maxOf(interval,3)*1000L)
+                continue
+            }
             val cadence = intervalFor(interval,saver,next.level,next.plugged)
+            val continuous=prev!=null
             unplugged = unplugged.next(next,cadence,prev==null)
             prev = next
             history = history.filter { next.uptime-it.uptime in 0..5*MINUTE } + next
@@ -147,6 +164,8 @@ class Sensors(private val app: Context, val records: Records) {
                   catch (_: Exception) { failed=true }
             }
             val ok = runCatching { BatteryJournal.sample(app,next,save) }.isSuccess
+            Sampling.stats=Sampling.stats.accept(next,SystemClock.elapsedRealtime()-started,continuous,heapUse())
+            Sampling.failures.value=0
             emit(Live(next,history,(failed && save) || !ok,unplugged))
             delay(cadence * 1000L)
         }

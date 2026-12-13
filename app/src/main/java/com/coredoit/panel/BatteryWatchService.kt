@@ -13,15 +13,15 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 internal object Metering {
     @Volatile var displayed = false
     val watching = MutableStateFlow(false)
     val health = MutableStateFlow(WatchHealth())
+    @Volatile var intervalSeconds=15
 
     @Synchronized fun start() {
         health.value=WatchHealth(startTick=SystemClock.elapsedRealtime())
@@ -65,6 +65,7 @@ class BatteryWatchService : Service() {
     override fun onBind(intent:Intent?)=null
     override fun onStartCommand(intent:Intent?, flags:Int, startId:Int):Int {
         if (intent?.action=="stop") {
+            WatchContinuity.mark(this,false)
             task?.cancel()
             Metering.finish()
             stopSelf()
@@ -83,6 +84,7 @@ class BatteryWatchService : Service() {
             return START_NOT_STICKY
         }
         Metering.start()
+        WatchContinuity.mark(this,true)
         task=worker.launch {
             try {
                 monitor()
@@ -98,10 +100,13 @@ class BatteryWatchService : Service() {
 
     private suspend fun monitor() {
         var previous=emptySet<String>()
-        val tick=flow { while(currentCoroutineContext().isActive) { emit(Unit); delay(15_000L) } }
+        val powerManager=getSystemService(android.os.PowerManager::class.java)
+        // A settings change cancels the current delay and re-checks immediately.
         preferences().map { WatchOptions(it.history,it.alerts,it.rules) }.distinctUntilChanged()
-            .combine(tick) { options,_ -> options }.collect { options ->
+            .collectLatest { options ->
+              while(currentCoroutineContext().isActive) {
                 if (!options.history && !options.alerts) {
+                    WatchContinuity.mark(this,false)
                     Metering.finish()
                     stopSelf()
                     throw CancellationException("No metering options enabled")
@@ -125,6 +130,7 @@ class BatteryWatchService : Service() {
                 val scale=battery?.getIntExtra(BatteryManager.EXTRA_SCALE,-1) ?: -1
                 val level=if (raw in 0..scale) percent(raw.toLong(),scale.toLong()) else null
                 val power=battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED,-1) ?: -1
+                Metering.intervalSeconds=watchInterval(options.rules.saver,powerManager.isInteractive,power!=0,level)
                 val heat=battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,Int.MIN_VALUE)
                     ?.takeIf { it in -400..1000 }?.div(10.0)
                 val alerts=if(options.alerts) options.rules.alertsFor(level,power>0,heat).toSet() else emptySet()
@@ -132,6 +138,8 @@ class BatteryWatchService : Service() {
                 previous=alerts
                 val label=when { power<0 -> "전원 미확인"; power>0 -> "전원 연결"; else -> "배터리 사용" }
                 notifications.notify(statusId,status(label+"   ·   "+(level?.let { "$it%" } ?: "—")+"   ·   "+temp(heat)))
+                delay(Metering.intervalSeconds*1000L)
+              }
             }
     }
 
@@ -152,6 +160,8 @@ class BatteryWatchService : Service() {
     override fun onDestroy() {
         worker.cancel()
         Metering.finish()
+        WatchContinuity.refresh(this)
+        Metering.intervalSeconds=15
         runCatching { notifications.cancel(alertId) }
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()

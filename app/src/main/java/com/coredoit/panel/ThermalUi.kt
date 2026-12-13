@@ -21,10 +21,18 @@ internal val LocalZones=compositionLocalOf<List<Pair<String,Double>>?> { null }
     val owner = LocalLifecycleOwner.current
     val zones by produceState<List<Pair<String,Double>>?>(null, owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val reader = withContext(Dispatchers.IO) { ThermalReader() }
+            var reader:ThermalReader?=null
+            var misses=0
             while (isActive) {
-                value = withContext(Dispatchers.IO) { reader.sample() }
-                delay(5_000)
+                value = withContext(Dispatchers.IO) {
+                    try {
+                        val source=reader ?: ThermalReader().also { reader=it }
+                        source.sample()
+                    } catch(_:SecurityException) { emptyList() }
+                }
+                misses=if(value.isNullOrEmpty()) misses+1 else 0
+                if(misses>=3) reader=null
+                delay(if(misses>=3) 30_000L else 5_000L)
             }
         }
     }

@@ -27,7 +27,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.*
 
 private enum class SpaceTab(val label:String) {
-    Large("대용량"), Folders("폴더별"), Review("정리 후보"), Matches("중복 검사")
+    Large("대용량"), Age("수정일 기준"), Folders("폴더별"), Review("정리 후보"), Matches("중복 검사")
 }
 
 private val publicFolders=setOf("DCIM","Movies","Pictures","Download","Podcasts","Music",
@@ -63,7 +63,7 @@ private fun folderTitle(name:String, reveal:Boolean, number:Int?=null):String = 
         value=null
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             try {
-                value=readSpace(ctx.applicationContext,tree)
+                value=cachedSpace(ctx.applicationContext,tree,refresh=revision>0)
                 awaitCancellation()
             } finally {
                 // Never continue a content comparison or leave names visible in the background.
@@ -73,6 +73,7 @@ private fun folderTitle(name:String, reveal:Boolean, number:Int?=null):String = 
         }
     }
     val index=report?.index
+    val grants=remember(report,tree) { ctx.mediaAccess() }
     Section("파일 분석  ·  읽기 전용",Icons.Rounded.Folder) {
         SpaceActions {
             Choice("기본 저장소",on=tree==null) { tree=null }
@@ -95,8 +96,18 @@ private fun folderTitle(name:String, reveal:Boolean, number:Int?=null):String = 
         } else {
             Info(if(tree==null) "색인 파일" else "선택한 폴더",
                 "${index.count}개   ·   ${storageSize(index.bytes)}",color=p.accent)
-            if(index.partial || index.ignored>0)
-                Txt("일부만 집계 · 크기 미상 ${index.ignored}개 제외. 접근 제한 또는 5만 항목·1,200폴더 한도가 적용될 수 있습니다.",13,tint(orange),lines=3)
+            val mediaLimited=tree==null && (!grants.fullVisual || !grants.audio)
+            CoverageLine("조회한 항목 중 크기 확인",index.count,index.ignored,index.partial || mediaLimited)
+            val scope=buildList {
+                if(mediaLimited)add("미디어 일부 허용")
+                if(index.ignored>0)add("크기 미상 ${index.ignored}개 제외")
+                if(index.memoryLimited)add("메타데이터 한도 도달")
+                else if(index.partial)add("접근 제한 또는 조회 한도 도달")
+            }
+            if(scope.isNotEmpty()) Txt(scope.joinToString("  ·  ")+" · 일부만 집계했습니다.",
+                13,tint(orange),lines=4)
+            Txt("기기 전체 비율이 아닙니다. 한 번에 최대 30초 · 5만 항목 · 메타데이터 추정 12 MiB"+
+                if(tree!=null)" · 1,200폴더" else "",13,p.muted,Modifier.padding(bottom=8.dp),lines=3)
             Rule()
             Spacer(Modifier.height(10.dp))
             SpaceActions {
@@ -107,10 +118,21 @@ private fun folderTitle(name:String, reveal:Boolean, number:Int?=null):String = 
             Spacer(Modifier.height(10.dp))
             key(index,tab) {
                 when(tab) {
-                    SpaceTab.Large -> SpaceEntries(index.large,false,reveal)
-                    SpaceTab.Folders -> SpaceFolders(index.folders,reveal)
-                    SpaceTab.Review -> SpaceEntries(index.review,true,reveal)
-                    SpaceTab.Matches -> DuplicatePanel(index.plan,reveal)
+                    SpaceTab.Large -> LargeFiles(index,reveal)
+                    SpaceTab.Age -> OlderFiles(index,reveal)
+                    SpaceTab.Folders -> {
+                        val folders by produceState<List<SpaceFolder>?>(null,index) {
+                            value=withContext(Dispatchers.Default) { index.folders }
+                        }
+                        folders?.let { SpaceFolders(it,reveal) } ?: Txt("폴더별 집계 중…",14,p.muted)
+                    }
+                    SpaceTab.Review -> SpaceEntries(index.review,reveal,"설치·압축·임시 파일",true)
+                    SpaceTab.Matches -> {
+                        val plan by produceState<MatchPlan?>(null,index) {
+                            value=withContext(Dispatchers.Default) { index.plan }
+                        }
+                        plan?.let { DuplicatePanel(it,reveal) } ?: Txt("크기별 후보 확인 중…",14,p.muted)
+                    }
                 }
             }
         }
@@ -151,9 +173,37 @@ private fun folderTitle(name:String, reveal:Boolean, number:Int?=null):String = 
     }
 }
 
-@Composable private fun SpaceEntries(entries:List<SpaceEntry>, review:Boolean, reveal:Boolean) {
-    val size=storageSize(entries.sumOf { it.bytes })
-    val kind=if(review) "설치·압축·임시 파일" else "100 MB 이상"
+@Composable private fun LargeFiles(index:FileIndex,reveal:Boolean) {
+    var threshold by remember { mutableStateOf(FileThreshold.Medium) }
+    SpaceActions {
+        FileThreshold.entries.forEach { item ->
+            Choice(item.label+" 이상",on=threshold==item){threshold=item}
+        }
+    }
+    val entries=remember(index,threshold){ index.atLeast(threshold) }
+    Spacer(Modifier.height(8.dp))
+    key(threshold) { SpaceEntries(entries,reveal,threshold.label+" 이상") }
+}
+
+@Composable private fun OlderFiles(index:FileIndex,reveal:Boolean) {
+    var days by remember { mutableIntStateOf(90) }
+    val now=remember(index) { System.currentTimeMillis() }
+    SpaceActions {
+        listOf(30,90,180,365).forEach { span ->
+            Choice("${span}일 이상",on=days==span) { days=span }
+        }
+    }
+    val unknown=remember(index) { index.unknownDates(now) }
+    Txt("수정일이 오래된 파일입니다. 실제 사용·열람 여부는 알 수 없습니다. 날짜 미상 ${unknown}개 제외.",
+        13,p.muted,Modifier.padding(vertical=8.dp),lines=4)
+    val entries=remember(index,days){ index.unchanged(days,now) }
+    key(days) { SpaceEntries(entries,reveal,"${days}일 이상 변경 없음") }
+}
+
+private fun SpaceEntry.stamp()=modifiedAt?.let { date(it,"yyyy.MM.dd") } ?: "미상"
+
+@Composable private fun SpaceEntries(entries:List<SpaceEntry>, reveal:Boolean, kind:String,review:Boolean=false) {
+    val size=remember(entries){ storageSize(entries.sumOf { it.bytes }) }
     Txt("$kind   ·   ${entries.size}개   ·   $size",15,p.ink,weight=FontWeight.SemiBold,lines=2)
     Txt(if(review) "확장자를 기준으로 검토할 파일입니다. 확보 가능 용량이 아니며 대용량 목록과 겹칠 수 있습니다."
         else "큰 파일부터 표시합니다. 이름은 기본적으로 숨겨져 있습니다.",13,p.muted,Modifier.padding(vertical=7.dp),lines=3)
@@ -162,7 +212,7 @@ private fun folderTitle(name:String, reveal:Boolean, number:Int?=null):String = 
         val folder=folderTitle(if(reveal) item.folder else item.topFolder,reveal)
         val name=if(reveal && item.name.isNotBlank()) item.name else "파일 ${i+1}"
         val title=if(review) "${item.review?.label}  ·  $name" else name
-        val detail=if(review) "$folder  ·  ${item.review?.note}" else folder
+        val detail="$folder  ·  수정 ${item.stamp()}" + if(review)"  ·  ${item.review?.note}" else ""
         SpaceLine(title,detail,item.bytes)
     }
 }
@@ -250,15 +300,29 @@ private fun folderTitle(name:String, reveal:Boolean, number:Int?=null):String = 
         }
         Txt("동일 내용 ${done.groups.size}그룹  ·  중복분 ${storageSize(done.redundant)}",15,p.ink,
             Modifier.padding(vertical=8.dp),weight=FontWeight.Medium,lines=2)
+        if(done.groups.isNotEmpty()) Txt("중복분은 각 그룹에서 한 파일을 뺀 크기입니다. 수정일만으로 원본을 확정할 수 없으며 필요한 복사본일 수 있습니다.",
+            13,p.muted,Modifier.padding(bottom=8.dp),lines=4)
+        val now=remember(done){ System.currentTimeMillis() }
+        var selected by remember(done) { mutableIntStateOf(-1) }
         SpacePage(done.groups.size) { i ->
             val group=done.groups[i]
-            val examples=group.members.take(3).joinToString(" / ") {
-                if(reveal) listOf(it.folder,it.name).filter { part -> part.isNotBlank() }.joinToString("/")
-                else folderTitle(it.topFolder,false)
-            }
+            val hint=remember(group){ group.earliestCandidate(now) }
+            val oldest=if(hint==null)"수정일 동률 또는 미상 · 원본 후보 보류"
+                else "원본 후보: ${group.members.indexOf(hint)+1}번 · 수정일이 가장 이른 항목"
             val title="그룹 ${i+1}  ·  ${group.members.size}개 × ${storageSize(group.members.first().bytes)}"
-            SpaceLine(title,examples + if(group.members.size>3) " …" else "",group.extraBytes)
+            SpaceLine(title,oldest,group.extraBytes)
+            val open=selected==i
+            Choice(if(open)"상세 접기" else "파일별 비교",on=open) { selected=if(open)-1 else i }
+            if(open) key(i) {
+                SpacePage(group.members.size) { j ->
+                    val file=group.members[j]
+                    val name=if(reveal)file.name else "파일"
+                    val folder=folderTitle(if(reveal)file.folder else file.topFolder,reveal)
+                    val mark=if(file==hint)"  ·  원본 후보" else ""
+                    SpaceLine("${j+1}번  $name$mark","$folder  ·  수정 ${file.stamp()}",file.bytes)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
         }
-        if(done.groups.isNotEmpty()) Txt("중복분은 그룹당 한 파일을 제외한 합계입니다. 필요한 복사본일 수 있습니다.",13,p.muted,lines=3)
     }
 }

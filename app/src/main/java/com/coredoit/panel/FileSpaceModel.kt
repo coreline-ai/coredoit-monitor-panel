@@ -10,6 +10,40 @@ import kotlinx.coroutines.ensureActive
 internal const val LARGE_FILE_BYTES = 100_000_000L
 internal const val COMPARE_BYTES = 1_000_000_000L
 internal const val COMPARE_FILES = 1500
+internal const val INDEX_METADATA_LIMIT = 12L * 1024 * 1024
+internal const val FILE_DAY_MS=86_400_000L
+
+internal enum class FileThreshold(val label:String,val bytes:Long) {
+    Medium("100 MB",LARGE_FILE_BYTES), Half("500 MB",500_000_000L),
+    One("1 GB",1_000_000_000L), Five("5 GB",5_000_000_000L)
+}
+
+// MediaStore dates are seconds; DocumentsProvider dates are milliseconds.
+// Neither is an access time or a creation date. Reject missing and future metadata.
+internal fun modifiedTime(raw:Long?,seconds:Boolean,now:Long):Long? {
+    if(raw==null || raw<=0) return null
+    val factor=if(seconds) 1000L else 1L
+    return if(raw<=now/factor) raw*factor else null
+}
+
+// Budget for retained metadata, not an exact heap reading. Stop the provider
+// walk before storing excessive rows; do not truncate identifiers or names.
+internal fun metadataCost(uri:String,name:String,folder:String)=
+    400L+2L*(uri.length.toLong()+name.length+folder.length)
+
+internal class IndexBudget(private var remaining:Long=INDEX_METADATA_LIMIT) {
+    var limited=false
+        private set
+    fun reserve(uri:String,name:String,folder:String):Boolean {
+        val cost=metadataCost(uri,name,folder)
+        if (limited || cost>remaining || uri.length>8192 || name.length>1024 || folder.length>4096) {
+            limited=true
+            return false
+        }
+        remaining-=cost
+        return true
+    }
+}
 
 internal enum class ReviewType(val label:String, val note:String) {
     Installer("설치 파일", "재설치에 필요한지 확인"),
@@ -17,7 +51,8 @@ internal enum class ReviewType(val label:String, val note:String) {
     Temporary("임시 확장자", "미완료 촬영·다운로드일 수 있어 보존 권장")
 }
 
-internal data class SpaceEntry(val uri:String, val name:String, val folder:String, val bytes:Long) {
+internal data class SpaceEntry(val uri:String, val name:String, val folder:String, val bytes:Long,
+                               val modifiedAt:Long?=null) {
     val topFolder = folder.substringBefore('/')
     val review = when (name.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
         "apk","xapk","apks","aab","apkm","deb","msi","dmg" -> ReviewType.Installer
@@ -35,23 +70,35 @@ internal data class MatchPlan(val candidates:Int, val entries:List<SpaceEntry>) 
 // Include at least two members of each selected size. Never spend the entire
 // budget on one large unmatched file; a smaller group may still fit.
 internal fun planMatches(entries:List<SpaceEntry>, byteLimit:Long=COMPARE_BYTES,
-                         fileLimit:Int=COMPARE_FILES):MatchPlan {
-    val bySize=entries.distinctBy { it.uri }.filter { it.bytes>0 }.groupBy { it.bytes }
-    val candidates=bySize.values.filter { it.size>=2 }.sortedByDescending { it.first().bytes }
+                         fileLimit:Int=COMPARE_FILES):MatchPlan =
+    matchSorted(entries.distinctBy { it.uri }.sortedByDescending { it.bytes },byteLimit,fileLimit)
+
+// Scan the descending index once. No map or array per distinct byte count.
+private fun matchSorted(files:List<SpaceEntry>,byteLimit:Long,fileLimit:Int):MatchPlan {
     val queue=mutableListOf<SpaceEntry>()
     var remaining=byteLimit.coerceAtLeast(0)
-    for(group in candidates) {
-        if(queue.size+2>fileLimit) break
-        val size=group.first().bytes
-        val count=minOf(group.size.toLong(), (fileLimit-queue.size).toLong(), remaining/size).toInt()
-        if(count<2) continue
-        queue.addAll(group.take(count))
-        remaining-=size*count
+    var first=0
+    var candidates=0
+    while(first<files.size) {
+        val size=files[first].bytes
+        if(size<=0) break
+        var end=first+1
+        while(end<files.size && files[end].bytes==size) end++
+        if(end-first>=2) {
+            candidates+=end-first
+            val count=minOf((end-first).toLong(),fileLimit.toLong()-queue.size,remaining/size).toInt()
+            if(count>=2) {
+                for(i in first until first+count) queue.add(files[i])
+                remaining-=size*count
+            }
+        }
+        first=end
     }
-    return MatchPlan(candidates.sumOf { it.size },queue)
+    return MatchPlan(candidates,queue)
 }
 
-internal class FileIndex(input:List<SpaceEntry>, val partial:Boolean=false) {
+internal class FileIndex(input:List<SpaceEntry>, partial:Boolean=false,val memoryLimited:Boolean=false) {
+    val partial=partial || memoryLimited
     private val files:List<SpaceEntry>
     val ignored:Int
     val bytes:Long
@@ -66,16 +113,37 @@ internal class FileIndex(input:List<SpaceEntry>, val partial:Boolean=false) {
         bytes=sum
     }
     val count=files.size
-    val folders=files.groupBy { it.topFolder }.map { (name,group) ->
-        SpaceFolder(name,group.size,group.sumOf { it.bytes })
-    }.sortedByDescending { it.bytes }
+    val estimatedBytes=files.sumOf { metadataCost(it.uri,it.name,it.folder) }
+    val folders by lazy {
+        val counts=mutableMapOf<String,LongArray>()
+        files.forEach { file ->
+            val bucket=counts.getOrPut(file.topFolder) { LongArray(2) }
+            bucket[0]++
+            bucket[1]+=file.bytes
+        }
+        counts.map { (name,sum) -> SpaceFolder(name,sum[0].toInt(),sum[1]) }.sortedByDescending { it.bytes }
+    }
     val large=files.filter { it.bytes>=LARGE_FILE_BYTES }
     val review=files.filter { it.review!=null && it.bytes>0 }
-    val plan=planMatches(files)
+    val plan by lazy { matchSorted(files,COMPARE_BYTES,COMPARE_FILES) }
+    fun atLeast(threshold:FileThreshold) = large.takeWhile { it.bytes>=threshold.bytes }
+    fun unchanged(days:Int,now:Long):List<SpaceEntry> {
+        if(days<=0 || now<days*FILE_DAY_MS) return emptyList()
+        val cutoff=now-days*FILE_DAY_MS
+        return files.filter { file -> file.modifiedAt?.let { it in 1L..cutoff }==true }
+    }
+    fun unknownDates(now:Long)=files.count { file -> file.modifiedAt?.let { it in 1L..now }!=true }
 }
 
 internal data class FileMatch(val members:List<SpaceEntry>) {
     val extraBytes=(members.size-1)*members.first().bytes
+    // An older modification timestamp is just a hint, not proof of origin.
+    // Missing metadata or a tie must never silently favor the first item.
+    fun earliestCandidate(now:Long):SpaceEntry? {
+        if(members.size<2 || members.any { item -> item.modifiedAt?.let { it in 1L..now }!=true }) return null
+        val first=members.minOf { requireNotNull(it.modifiedAt) }
+        return members.singleOrNull { it.modifiedAt==first }
+    }
 }
 internal data class MatchResult(val groups:List<FileMatch>, val failed:Int) {
     val redundant=groups.sumOf { it.extraBytes }

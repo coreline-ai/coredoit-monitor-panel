@@ -1,9 +1,15 @@
 package com.coredoit.panel
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -13,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
@@ -34,7 +41,7 @@ internal fun AppSpacePanel() {
     val view by produceState<AppSpaceView>(AppSpaceView.Pending,owner,revision) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             try {
-                value = withContext(Dispatchers.IO) { queryAppSpace(context) }
+                value = withContext(Dispatchers.IO) { queryAppSpace(context,refresh=revision>0) }
                 awaitCancellation()
             } finally {
                 // Recheck permissions on resume instead of keeping stale usage details.
@@ -67,6 +74,32 @@ internal fun AppSpacePanel() {
 
 private const val PAGE_ROWS = 8
 
+// The denominator is only visible metadata, never all device files.
+@Composable
+internal fun CoverageLine(label:String,known:Int,excluded:Int,limited:Boolean) {
+    val seen=known.toLong()+excluded
+    val accent=if(limited || excluded>0) tint(orange) else tint(mint)
+    Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        Txt(label,13,p.muted,Modifier.weight(1f),lines=2)
+        Txt(if(seen==0L) "집계 항목 없음" else "$known / $seen",14,accent)
+        if(seen>0 && !LocalCompact.current) {
+            Box(Modifier.weight(.4f).height(7.dp).clip(CircleShape).background(p.secondary)) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(known.toFloat()/seen).background(accent))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AppSettingsKey(packageName:String,label:String) {
+    val ctx=LocalContext.current
+    Key(Icons.AutoMirrored.Rounded.OpenInNew,"$label 앱 정보 열기") {
+        ctx.openAction(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package",packageName,null)))
+    }
+}
+
 @Composable
 private fun AppSpaceTable(result: AppSpaceView.Result,order: AppSpaceOrder,sortBy: (AppSpaceOrder) -> Unit) {
     var page by rememberSaveable(order) { mutableIntStateOf(0) }
@@ -97,6 +130,9 @@ private fun AppSpaceTable(result: AppSpaceView.Result,order: AppSpaceOrder,sortB
         }
     }
     Txt(scope,13,p.muted,Modifier.padding(vertical=5.dp),lines=4)
+    CoverageLine("Android에 표시된 앱 그룹 중 용량 확인",result.rows.size,result.skipped,result.skipped>0)
+    Txt("오른쪽 화살표로 Android 앱 정보를 엽니다. 공유 UID는 앱별 용량을 분리할 수 없어 바로가기가 없습니다.",
+        13,p.muted,lines=3)
     if (ordered.isEmpty()) {
         Txt(if (!result.historyAvailable && order==AppSpaceOrder.Idle) "확인 가능한 앱 사용 기록이 없습니다."
             else "해당 조건의 앱이 없습니다.",15,p.ink,Modifier.padding(vertical=12.dp),lines=2)
@@ -155,15 +191,19 @@ private fun AppSpaceColumns(line: AppSpaceRow?,order: AppSpaceOrder) {
             if (order==AppSpaceOrder.Data)p.accent else p.ink,Modifier.weight(1.15f))
         Txt(size?.cache?.let(::storageSize) ?: "캐시",14,if (cache)p.accent else p.ink,Modifier.weight(1f))
         Txt(line?.owner?.recentLabel() ?: "마지막 사용",13,if (recent)p.accent else p.muted,Modifier.weight(1.25f))
+        val pkg=line?.owner?.packages?.singleOrNull()
+        if(pkg!=null) AppSettingsKey(pkg.id,pkg.label)
+        else Txt(if(line==null)"앱 정보" else "공유",12,p.muted,Modifier.width(48.dp))
     }
 }
 
 @Composable
 private fun AppSpaceCompact(line: AppSpaceRow) {
-    Column(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical=10.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Txt(line.owner.name,15,p.ink,Modifier.weight(1f),FontWeight.SemiBold,lines=2)
             Txt(storageSize(line.bytes.total),15,p.accent,weight=FontWeight.Bold)
+            line.owner.packages.singleOrNull()?.let { AppSettingsKey(it.id,it.label) }
         }
         Txt(line.owner.caption(),12,p.muted)
         val amounts = line.bytes

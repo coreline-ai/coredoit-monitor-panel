@@ -143,6 +143,7 @@ private fun ScanReport.headline()=when {
 @Composable internal fun DeveloperDiagnostics(s:BoardState) {
     val report by s.model.scans.report.collectAsStateWithLifecycle()
     ScrollBody {
+        RuntimeDiagnostics(s,report)
         UnpluggedDiagnostics(s)
         PairRow({ m ->
             Section("분석 실행 상태",Icons.Rounded.Insights,m) {

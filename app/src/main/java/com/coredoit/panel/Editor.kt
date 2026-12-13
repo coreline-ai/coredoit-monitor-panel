@@ -74,7 +74,7 @@ import androidx.compose.runtime.saveable.Saver
     }
     if(erase || pending!=null) AlertDialog(onDismissRequest={erase=false;pending=null},
         title={Txt(if(erase)"측정 이력을 지울까요?" else "레이아웃을 교체할까요?",19,p.ink)},
-        text={Txt(if(erase)"저장된 기록은 복원할 수 없습니다. 실시간 그래프는 유지됩니다." else "현재 페이지와 테마가 가져온 레이아웃으로 바뀝니다.",15,p.muted,lines=4)},
+        text={Txt(if(erase)"배터리·상시 전원·저장공간 변화 등 측정 이력은 복원할 수 없습니다. 사용자 파일은 그대로 유지됩니다." else "현재 페이지와 테마가 가져온 레이아웃으로 바뀝니다.",15,p.muted,lines=5)},
         confirmButton={TextButton(onClick={ if(erase)s.model.clearLog() else pending?.let{s.layout(it)};erase=false;pending=null }){Text("확인")}},
         dismissButton={TextButton(onClick={erase=false;pending=null}){Text("취소")}})
     ScrollBody {
@@ -132,7 +132,7 @@ import androidx.compose.runtime.saveable.Saver
                 Spacer(Modifier.height(14.dp))
                 Rule()
                 Toggle("기기 내 측정 이력 저장",o.history){s.change(o.copy(history=it))}
-                Txt("일반 기록과 배터리 세션은 24시간, 유효한 용량 추정치는 30일간 보관합니다. 내보내기는 디자인과 배치만 포함합니다.",14,p.muted,lines=4)
+                Txt("일반 기록은 24시간, 저장공간·배터리 일별 통계는 최대 90일, 앱별 데이터 크기는 30일간 이 기기에서만 보관합니다. 내보내기는 디자인과 배치만 포함합니다.",14,p.muted,lines=6)
                 Spacer(Modifier.height(10.dp))
                 Choice("기록 삭제",icon=Icons.Rounded.DeleteOutline){erase=true}
                 Spacer(Modifier.height(14.dp))

@@ -66,6 +66,7 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
     val options=model.options.collectAsStateWithLifecycle().value ?: return
     val live by model.live.collectAsStateWithLifecycle()
     val records by model.history.collectAsStateWithLifecycle()
+    val sensorFailures by Sampling.failures.collectAsStateWithLifecycle()
     val rules=options.rules
     var page by rememberSaveable { mutableStateOf(
         if(model.firstSetup && activity.homeEvent.intValue==0) Page.Setup else startPage(rules)) }
@@ -148,7 +149,9 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
                     Column(Modifier.weight(1f).fillMaxHeight()){
                         Column(Modifier.weight(1f).padding(horizontal=if(compact)12.dp else 24.dp)){
                             Header(state,page,rail){showModes=true}
+                            if(page==Page.Dash || page==Page.Auto) ResumeHint(state,page)
                             val warning=when {
+                                sensorFailures>0 -> "센서 응답 지연 · 마지막 값을 유지하고 있습니다. 자동 재시도 중 (${sensorFailures}회)"
                                 live.loggingFailed->"기기에 기록을 저장할 수 없습니다. 여유 공간을 확인하세요."
                                 options.alerts -> rules.alertsFor(live.now.level,live.now.plugged,live.now.temp)
                                     .takeIf { it.isNotEmpty() }?.joinToString("   ·   ")

@@ -9,6 +9,7 @@ import android.os.BatteryManager.*
 import android.os.Build
 import android.os.SystemClock
 import android.view.Display
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
@@ -36,11 +37,16 @@ internal object BatteryCodec {
             if (r.ms<1_000) continue
             runs.put(JSONArray(listOf(r.start,r.end,r.source,r.state,r.initial,r.level,r.ms,
                 r.maHours,r.validMs,r.wh,r.powerMs,r.firstUah ?: -1L,r.lastUah ?: -1L,r.invalidStep,
-                r.on.ms,r.on.drop,r.off.ms,r.off.drop,r.counterSteps)))
+                r.on.ms,r.on.drop,r.off.ms,r.off.drop,r.counterSteps,
+                r.onEnergy.ms,r.onEnergy.wh,r.offEnergy.ms,r.offEnergy.wh)))
         }
         val fits=JSONArray()
         for (f in book.fits) fits.put(JSONArray(listOf(f.at,f.mah)))
-        return JSONObject().put("runs",runs).put("fits",fits).toString()
+        val daily=JSONArray()
+        for (f in book.daily) daily.put(JSONArray(listOf(f.at,f.mah)))
+        val d=book.dock
+        return JSONObject().put("runs",runs).put("fits",fits).put("daily",daily)
+            .put("dock",JSONArray(listOf(d.first,d.powered,d.full,d.observed,d.hot))).toString()
     }
     fun decode(src: String, now: Long): BatteryBook {
         val obj=JSONObject(src)
@@ -50,14 +56,28 @@ internal object BatteryCodec {
             BatteryRun(a.getLong(0),a.getLong(1),a.getString(2),a.getString(3),a.getInt(4),
                 a.getInt(5),a.getLong(6),a.getDouble(7),a.getLong(8),a.getDouble(9),a.getLong(10),
                 a.getLong(11).takeIf { it>=0 },a.getLong(12).takeIf { it>=0 },a.getBoolean(13),
-                BatteryDrain(a.getLong(14),a.getInt(15)),BatteryDrain(a.getLong(16),a.getInt(17)),a.optInt(18,0))
+                BatteryDrain(a.getLong(14),a.getInt(15)),BatteryDrain(a.getLong(16),a.getInt(17)),a.optInt(18,0),
+                if(a.length()<=19) BatteryEnergy() else BatteryEnergy(a.getLong(19),a.getDouble(20)),
+                if(a.length()<=19) BatteryEnergy() else BatteryEnergy(a.getLong(21),a.getDouble(22)))
         }
         val saved=obj.getJSONArray("fits")
         val fits=List(saved.length()) { i ->
             val a=saved.getJSONArray(i)
             BatteryFit(a.getLong(0),a.getInt(1))
         }
-        return BatteryBook(runs=runs,fits=(runs.mapNotNull { it.fit() } + fits).sortedByDescending { it.at })
+        // v2.3.1 checkpoints did not have a day archive or exposure counters.
+        // Absent fields mean no observations; malformed fields abort the load.
+        val history=if(obj.has("daily")) obj.getJSONArray("daily") else JSONArray()
+        val daily=List(history.length()) { i ->
+            val pair=history.getJSONArray(i)
+            BatteryFit(pair.getLong(0),pair.getInt(1))
+        }
+        val dock=if(!obj.has("dock")) DockExposure() else obj.getJSONArray("dock").let {
+            DockExposure(it.getLong(0),it.getLong(1),it.getLong(2),it.getLong(3),it.getLong(4))
+        }
+        require(dock.full in 0..dock.powered && dock.observed in 0..dock.powered && dock.hot in 0..dock.observed)
+        return BatteryBook(runs=runs,daily=daily,dock=dock,
+            fits=(runs.mapNotNull { it.fit() } + fits).sortedByDescending { it.at })
             .archive(now)
     }
 }
@@ -78,6 +98,16 @@ object BatteryJournal {
     }
 
     private fun prefs(app: Context)=app.getSharedPreferences("battery-insights",Context.MODE_PRIVATE)
+
+    private const val DOCK_KEY="dock.revision"
+    internal fun dockEnabled(app:Context)=prefs(app).getLong(DOCK_KEY,0L)>0
+    // One integer for both opt-in and change token; a rapid off/on cannot
+    // attribute the intervening interval to the new observation period.
+    internal fun setDockEnabled(app:Context,enabled:Boolean) {
+        val p=prefs(app)
+        val revision=kotlin.math.abs(p.getLong(DOCK_KEY,0L))+1L
+        p.edit { putLong(DOCK_KEY,if(enabled) revision else -revision) }
+    }
 
     private fun probe(intent: Intent): BatteryFacts {
         fun node(name: String): Long? {
@@ -135,17 +165,20 @@ object BatteryJournal {
         val intent=reading ?: runCatching { app.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
             .getOrNull() ?: return
         if (lastProbe<0 || tick-lastProbe !in 0L until MINUTE) {
-            report=report.copy(facts=probe(intent))
+            val latest=probe(intent)
+            // A transient missing sysfs read must not erase a known reference.
+            report=report.copy(facts=latest.copy(design=latest.design ?: report.facts.design,
+                reported=latest.reported ?: report.facts.reported,cycles=latest.cycles ?: report.facts.cycles))
             lastProbe=tick
             state.value=report
         }
         if (!save) return
         val scale=intent.getIntExtra(EXTRA_SCALE,-1)
-        val level=next?.level ?: intent.getIntExtra(EXTRA_LEVEL,-1).takeIf { it in 0..scale }?.let {
+        val level=next?.level?.takeIf { it in 0..100 } ?: intent.getIntExtra(EXTRA_LEVEL,-1).takeIf { it in 0..scale }?.let {
             percent(it.toLong(),scale.toLong())
         } ?: return
         val source=when(intent.getIntExtra(EXTRA_PLUGGED,-1)) {
-            -1 -> return
+            in Int.MIN_VALUE..-1 -> return
             0 -> "배터리"
             BATTERY_PLUGGED_USB -> "USB"
             BATTERY_PLUGGED_AC -> "AC"
@@ -171,9 +204,12 @@ object BatteryJournal {
             Display.STATE_OFF -> false
             else -> null
         }
+        val temp=next?.temp?.takeIf { it in -40.0..100.0 }
+            ?: intent.getIntExtra(EXTRA_TEMPERATURE,Int.MIN_VALUE).takeIf { it in -400..1000 }?.div(10.0)
         val point=BatteryPoint(now,tick,source,phase,level,ma?.takeIf { it in -30_000..30_000 && it!=0 },
             voltage.takeIf { it in 1_000..30_000 },
-            property(BATTERY_PROPERTY_CHARGE_COUNTER)?.toLong()?.takeIf { it in 0L..50_000_000L },screen)
+            property(BATTERY_PROPERTY_CHARGE_COUNTER)?.toLong()?.takeIf { it in 0L..50_000_000L },
+            screen,temp,prefs(app).getLong(DOCK_KEY,0L).takeIf { it>0L })
         if (!recording) {
             // An unreadable checkpoint must never be replaced with an empty book.
             val book=runCatching {

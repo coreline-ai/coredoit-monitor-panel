@@ -41,6 +41,19 @@ import androidx.core.content.ContextCompat
     }
 }
 
+@Composable internal fun ResumeHint(s:BoardState,page:Page) {
+    val hint by WatchContinuity.notice.collectAsStateWithLifecycle()
+    val active by Metering.watching.collectAsStateWithLifecycle()
+    val ctx=LocalContext.current
+    if(active || hint==null) return
+    Row(Modifier.fillMaxWidth().padding(bottom=6.dp),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Txt(hint?.label.orEmpty(),14,p.ink,Modifier.weight(1f),lines=3)
+        if(page!=Page.Auto) Choice("자동화",on=true){ s.goto(Page.Auto) }
+        Key(Icons.Rounded.Close,"측정 안내 닫기"){WatchContinuity.mark(ctx,false)}
+    }
+}
+
 @Composable private fun WatchControl(o:Options) {
     val ctx=LocalContext.current
     val watching by Metering.watching.collectAsStateWithLifecycle()
@@ -62,7 +75,9 @@ import androidx.core.content.ContextCompat
             if(watching)p.accent else p.ink,Modifier.weight(1f),FontWeight.SemiBold,lines=2)
         Choice(if(watching)"측정 종료" else "측정 시작",on=watching,icon=if(watching)Icons.Rounded.Stop else Icons.Rounded.PlayArrow){
             when {
-                watching -> ctx.stopService(intent)
+                watching -> {
+                    if(ctx.stopService(intent)) WatchContinuity.mark(ctx,false)
+                }
                 !o.history && !o.alerts -> ctx.toast("이력 저장이나 임계값 안내를 먼저 켜세요.")
                 Build.VERSION.SDK_INT>=33 -> request.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 else -> begin()
@@ -71,12 +86,19 @@ import androidx.core.content.ContextCompat
     }
     Spacer(Modifier.height(6.dp))
     WatchSummary(o.history)
-    Txt("직접 시작한 세션만 알림을 표시합니다. 화면이 꺼지면 약 15초 간격으로 시도하며, 깊은 절전 중 공백은 채우지 않습니다. 앱을 최근 목록에서 제거하면 종료됩니다.",13,p.muted,lines=5)
+    Txt("직접 시작한 세션만 동작합니다. 화면이 꺼지면 기본 15초, 저전력 모드에서는 최대 30초 간격으로 시도합니다. 깊은 절전 중 공백은 채우지 않습니다. 최근 앱에서 제거하면 종료됩니다.",13,p.muted,lines=6)
 }
 
 @Composable internal fun WatchSummary(history:Boolean) {
     val active by Metering.watching.collectAsStateWithLifecycle()
     val status by Metering.health.collectAsStateWithLifecycle()
+    val time by produceState(android.os.SystemClock.elapsedRealtime(),active,history) {
+        while(active && history) {
+            value=android.os.SystemClock.elapsedRealtime()
+            kotlinx.coroutines.delay(5_000L)
+        }
+    }
+    status.interruption(active,history,time)?.let { Txt(it,13,tint(orange),lines=5) }
     status.error?.let { Txt(it,14,tint(orange),lines=3) }
     if (!history) {
         Txt("기록 꺼짐 · 알림만 사용하는 동안에는 표본을 남기지 않습니다.",13,p.muted,lines=3)
@@ -150,7 +172,8 @@ import androidx.core.content.ContextCompat
             }
         },{m->
             Section("전원 및 알림",Icons.Rounded.BatteryChargingFull,m) {
-                Toggle("20% 이하 방전 시 10초 간격 측정",r.saver){save(r.copy(saver=it))}
+                Toggle("배터리 사용 시 저전력 측정",r.saver){save(r.copy(saver=it))}
+                if(r.saver) Txt("20% 이하에서 화면 측정은 10초, 화면 꺼짐 시 배터리 측정은 25~30초 간격입니다.",13,p.muted,lines=4)
                 Toggle("충전량 · 온도 안내",o.alerts){s.change(o.copy(alerts=it))}
                 Values("충전 알림",listOf(60,70,80,85,90,95,100),r.chargeLimit,"%"){save(r.copy(chargeLimit=it))}
                 Values("배터리 온도 알림",listOf(35,38,40,42,45,48),r.warm,"°C"){save(r.copy(warm=it))}

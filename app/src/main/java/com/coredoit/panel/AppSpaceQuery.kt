@@ -20,7 +20,10 @@ internal sealed interface AppSpaceView {
         val at: Long,
         val skipped: Int,
         val historyAvailable: Boolean
-    ) : AppSpaceView
+    ) : AppSpaceView {
+        // Separately loaded labels may only be reused for this exact size pass.
+        val revision=Any()
+    }
 }
 
 internal fun canQueryApps(context: Context): Boolean {
@@ -52,32 +55,18 @@ private fun recentUse(context: Context, now: Long): Map<String,Long> {
 @Suppress("DEPRECATION")
 private fun visiblePackages(pm:android.content.pm.PackageManager)=pm.getInstalledPackages(0)
 
-private suspend fun readAppSpace(context: Context,summaryOnly: Boolean): AppSpaceView {
+private suspend fun readAppSpace(context: Context): AppSpaceView {
     if (!canQueryApps(context)) return AppSpaceView.NoAccess
     val storage = context.getSystemService(StorageStatsManager::class.java)
     val pm = context.packageManager
     val now = System.currentTimeMillis()
-    // Usage history can be unavailable even when StorageStats is readable.
-    // The automatic scan needs neither past usage nor package labels.
-    val last = if (summaryOnly) emptyMap() else try {
-        recentUse(context,now)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        emptyMap()
-    }
     // Use only packages exposed by the OS for this user. Some visible packages
     // are not launcher activities; don't silently discard them.
     val apps = visiblePackages(pm).mapNotNull { pkg ->
         currentCoroutineContext().ensureActive()
         val info = pkg.applicationInfo ?: return@mapNotNull null
-        val label = if (summaryOnly) "" else try {
-            info.loadLabel(pm).toString().trim().ifBlank { pkg.packageName }
-        } catch (_: RuntimeException) {
-            pkg.packageName
-        }
         val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-        SpacePackage(info.uid,pkg.packageName,label,system,pkg.firstInstallTime,last[pkg.packageName])
+        SpacePackage(info.uid,pkg.packageName,"",system,pkg.firstInstallTime,null)
     }
     val owners = spaceOwners(apps,now)
     val rows = owners.mapNotNull { owner ->
@@ -97,16 +86,55 @@ private suspend fun readAppSpace(context: Context,summaryOnly: Boolean): AppSpac
     }
     if (!canQueryApps(context)) return AppSpaceView.NoAccess
     if (rows.isEmpty()) return AppSpaceView.Failed
-    return AppSpaceView.Result(rows,now,owners.size-rows.size,rows.any { it.owner.lastUsed != null })
+    return AppSpaceView.Result(rows,now,owners.size-rows.size,false)
 }
 
-// Called on Dispatchers.IO only. No files, app content, settings or intents
-// are read or written by this scan; results exist only in the current screen.
-internal suspend fun queryAppSpace(context: Context,summaryOnly: Boolean=false): AppSpaceView = try {
-    readAppSpace(context,summaryOnly)
+// Deliberately load labels and prior use only when the user opens a detail
+// screen. Reuse StorageStats by UID; the automatic scan never needs labels.
+private suspend fun withDetails(context:Context,raw:AppSpaceView.Result):AppSpaceView.Result {
+    val now=System.currentTimeMillis()
+    val last=try { recentUse(context,now) } catch(e:CancellationException) {
+        throw e
+    } catch(_:Exception) { emptyMap() }
+    val pm=context.packageManager
+    val visible=visiblePackages(pm).associateBy { it.packageName }
+    val rows=raw.rows.mapNotNull { row->
+        currentCoroutineContext().ensureActive()
+        val members=row.owner.packages.mapNotNull member@ { item->
+            val pkg=visible[item.id] ?: return@member null
+            val info=pkg.applicationInfo ?: return@member null
+            if(info.uid!=item.uid || pkg.firstInstallTime!=item.installedAt) return@member null
+            val label=try { info.loadLabel(pm).toString().trim().take(160).ifBlank { item.id } }
+                catch(_:RuntimeException) { item.id }
+            item.copy(label=label,lastUsed=last[item.id])
+        }
+        if(members.size!=row.owner.packages.size) return@mapNotNull null
+        row.copy(owner=spaceOwners(members,now).single())
+    }
+    return raw.copy(rows=rows,skipped=raw.skipped+raw.rows.size-rows.size,
+        historyAvailable=rows.any { it.owner.lastUsed!=null })
+}
+
+// IO only. A grant is checked both before and after a cache hit or joined IO.
+internal suspend fun queryAppSpace(
+    context:Context,summaryOnly:Boolean=false,refresh:Boolean=false
+): AppSpaceView = try {
+    if(!canQueryApps(context)) {
+        ScanReads.clearApps()
+        AppSpaceView.NoAccess
+    } else {
+        val raw=ScanReads.apps.get(Unit,refresh) { readAppSpace(context) }
+        val result=if(summaryOnly || raw !is AppSpaceView.Result) raw
+            else ScanReads.labels.get(raw.revision,refresh) { withDetails(context,raw) }
+        if(canQueryApps(context)) result else {
+            ScanReads.clearApps()
+            AppSpaceView.NoAccess
+        }
+    }
 } catch (e: CancellationException) {
     throw e
 } catch (_: SecurityException) {
+    ScanReads.clearApps()
     AppSpaceView.NoAccess
 } catch (_: Exception) {
     AppSpaceView.Failed

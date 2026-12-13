@@ -6,6 +6,8 @@ import android.os.Process
 import android.os.StatFs
 import android.os.storage.StorageManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -30,9 +34,9 @@ import kotlinx.coroutines.*
 
 @Composable fun DeviceInsights(s: BoardState, storageFirst:Boolean=false) {
     var tab by rememberSaveable { mutableIntStateOf(if(storageFirst) 0 else -1) }
-    val tabs=listOf("전체 분석","저장공간","앱별 용량","파일 분석","정리 제안","앱 사용 시간")
+    val tabs=listOf("전체 분석","저장공간","앱별 용량","파일 분석","정리 제안","앱 사용 시간","용량 변화")
     val icons=listOf(Icons.Rounded.Insights,Icons.Rounded.Storage,Icons.Rounded.Apps,Icons.Rounded.Folder,
-        Icons.Rounded.Checklist,Icons.Rounded.Schedule)
+        Icons.Rounded.Checklist,Icons.Rounded.Schedule,Icons.Rounded.Timeline)
     Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(14.dp)){
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -46,6 +50,7 @@ import kotlinx.coroutines.*
                     2 -> FileSpacePanel()
                     3 -> SpaceReview()
                     4 -> AppUsagePanel(Modifier.fillMaxWidth())
+                    5 -> StorageTrends(s)
                     else -> PairRow({ m -> SpaceOverview(s.data,m) { tab=it } },{ m -> StoragePanel(s,m) })
                 }
             }
@@ -72,6 +77,51 @@ internal fun partition(ctx:Context):PartitionResult {
 
 private data class Legend(val label:String,val bytes:Long,val color:Color)
 
+@Composable private fun VolumeMap(items:List<Legend>,capacity:Long) {
+    var selected by remember(items.size) { mutableIntStateOf(items.indices.maxBy { items[it].bytes }) }
+    val chosen=items[selected]
+    val share=decimal(chosen.bytes.toDouble()/capacity*100)
+    Txt("저장공간 트리맵  ·  ${chosen.label}  $share%",14,p.ink,weight=FontWeight.SemiBold,lines=2)
+    Spacer(Modifier.height(8.dp))
+    BoxWithConstraints(Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(12.dp))) {
+        val cells=remember(items,maxWidth,maxHeight) {
+            volumeMap(items.map { it.bytes },maxWidth.value.toDouble()/maxHeight.value)
+        }
+        cells.forEach { cell ->
+            val item=items[cell.index]
+            val active=cell.index==selected
+            val w=maxWidth*cell.width.toFloat()
+            val h=maxHeight*cell.height.toFloat()
+            val label=storageSize(item.bytes)
+            val shape=RoundedCornerShape(9.dp)
+            Box(Modifier.offset(x=maxWidth*cell.x.toFloat(),y=maxHeight*cell.y.toFloat())
+                .size(w,h).padding(1.dp).clip(shape).background(item.color.copy(alpha=if(active).27f else .12f))
+                .border(if(active)2.dp else 1.dp,item.color.copy(alpha=if(active)1f else .46f),shape)
+                .semantics { contentDescription=item.label+" · "+label }
+                .clickable { selected=cell.index },contentAlignment=Alignment.Center) {
+                if(w>=68.dp && h>=30.dp) {
+                    Column(Modifier.padding(horizontal=4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                        if(w>=108.dp && h>=64.dp) Txt(item.label,13,p.ink)
+                        Txt(label,if(w>=105.dp)17 else 12,item.color,weight=FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+    Txt("면적은 용량에 비례합니다. 작은 영역은 아래 목록에서 선택하세요.",13,p.muted,
+        Modifier.padding(vertical=7.dp),lines=3)
+    items.forEachIndexed { id,item ->
+        Row(Modifier.fillMaxWidth().heightIn(min=35.dp).clip(RoundedCornerShape(8.dp))
+            .background(if(id==selected)item.color.copy(alpha=.09f) else Color.Transparent)
+            .clickable { selected=id }.padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically) {
+            Box(Modifier.size(9.dp).background(item.color,CircleShape))
+            Spacer(Modifier.width(10.dp))
+            Txt(item.label,14,p.ink,Modifier.weight(1f),lines=2)
+            Txt(storageSize(item.bytes),15,p.ink,weight=FontWeight.SemiBold)
+        }
+    }
+}
+
 @Composable private fun SpaceOverview(d:Reading,modifier:Modifier,navigate:(Int)->Unit){
     val owner=LocalLifecycleOwner.current
     val app=LocalContext.current.applicationContext
@@ -79,7 +129,7 @@ private data class Legend(val label:String,val bytes:Long,val color:Color)
     val result by produceState<PartitionResult?>(null,owner,revision){
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
             value=null
-            value=withContext(Dispatchers.IO){ partition(app) }
+            value=withContext(Dispatchers.IO){ cachedPartition(app,refresh=revision>0) }
         }
     }
     val part=result?.slice
@@ -111,30 +161,22 @@ private data class Legend(val label:String,val bytes:Long,val color:Color)
                 Legend("공유 영역의 일반 파일",part.sharedFiles,tint(orange)),
                 Legend("시스템 예약 여유분",part.reserved,p.muted),
                 Legend("사용 가능",part.free,tint(mint)))
-            Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp))){
-                items.filter { it.bytes>0 }.forEach {
-                    Box(Modifier.fillMaxHeight().weight(it.bytes.toFloat()/capacity).background(it.color))
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            items.forEach {
-                Row(Modifier.fillMaxWidth().heightIn(min=32.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.size(9.dp).background(it.color,CircleShape))
-                    Spacer(Modifier.width(10.dp))
-                    Txt(it.label,14,p.ink,Modifier.weight(1f),lines=2)
-                    Txt(storageSize(it.bytes),15,p.ink,weight=FontWeight.SemiBold)
-                }
-            }
+            VolumeMap(items,capacity)
             Txt("기본 데이터 영역 기준입니다. 앱별 용량에는 공유 영역의 앱 파일이 포함될 수 있어 따로 더하지 않습니다.",13,p.muted,Modifier.padding(top=8.dp),lines=4)
         } else if(result==null) {
             LinearProgressIndicator(Modifier.fillMaxWidth(),color=p.accent)
         } else {
+            if(capacity>0 && available in 0..capacity) {
+                VolumeMap(listOf(Legend("사용 중",capacity-available,tint(blue)),
+                    Legend("사용 가능",available,tint(mint))),capacity)
+            }
             Txt(result?.message.orEmpty(),14,p.muted,lines=4)
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Choice("큰 앱 확인",icon=Icons.Rounded.Apps){navigate(1)}
             Choice("정리 제안 보기",on=true,icon=Icons.Rounded.Checklist){navigate(3)}
+            Choice("용량 변화",icon=Icons.Rounded.Timeline){navigate(5)}
         }
     }
 }
@@ -150,14 +192,15 @@ private data class Review(val lines:List<ReviewLine>,val note:String)
             value=null
             try {
                 value=withContext(Dispatchers.IO){
-                    val apps=async { queryAppSpace(app) }
-                    val files=readSpace(app,null)
+                    val apps=async { queryAppSpace(app,refresh=revision>0) }
+                    val files=cachedSpace(app,null,refresh=revision>0)
                     val rows=apps.await() as? AppSpaceView.Result
                     val notes=buildList {
                         if(rows==null)add("앱별 통계 없음")
                         else if(rows.skipped>0)add("앱 그룹 ${rows.skipped}개 제외")
                         if(files.index==null)add(files.note)
                         else if(files.index.partial || files.index.ignored>0)add("일부 파일만 집계")
+                        else if(!app.mediaAccess().let { it.fullVisual && it.audio })add("일부 미디어만 허용")
                     }
                     Review(spaceSuggestions(rows?.rows.orEmpty(),files.index),notes.joinToString(" · "))
                 }
@@ -177,23 +220,37 @@ private data class Review(val lines:List<ReviewLine>,val note:String)
             return@Plate
         }
         if(report.note.isNotBlank())Txt(report.note,13,tint(orange),lines=4)
-        val items=report.lines
+        var grade by remember { mutableStateOf<ReviewGrade?>(null) }
+        val items=remember(report,grade){ report.lines.filter { grade==null || it.grade==grade } }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical=7.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Choice("전체",on=grade==null){grade=null}
+            ReviewGrade.entries.forEach { option ->
+                Choice(option.title,on=grade==option){grade=option}
+            }
+        }
         if(items.isEmpty())Txt("확인된 범위에 해당 항목이 없습니다.",14,p.muted)
-        var expanded by remember(report){mutableIntStateOf(10)}
+        var expanded by remember(report,grade){mutableIntStateOf(10)}
         val peak=items.firstOrNull()?.size ?: 1
         items.take(expanded).forEach { line ->
             Rule()
             Row(Modifier.fillMaxWidth().padding(vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),
                 verticalAlignment=Alignment.CenterVertically) {
-                val color=when(line.kind){"캐시"->tint(mint);"앱 데이터"->tint(purple);else->tint(orange)}
+                val color=when(line.grade){
+                    ReviewGrade.Cache->tint(mint)
+                    ReviewGrade.Check->tint(blue)
+                    ReviewGrade.Backup->tint(orange)
+                    ReviewGrade.Keep->tint(rose)
+                }
                 Column(Modifier.weight(1f)) {
                     Txt(line.name,16,p.ink,weight=FontWeight.SemiBold,lines=2)
-                    Txt(line.kind+"  ·  "+line.help,13,p.muted,lines=3)
+                    Txt(line.grade.title+"  ·  "+line.kind,13,color,lines=2)
+                    Txt(line.help,13,p.muted,lines=3)
                 }
                 if(!LocalCompact.current) Box(Modifier.weight(.5f).height(8.dp).clip(CircleShape).background(p.secondary)) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(line.size.toFloat()/peak).background(color))
                 }
                 Txt(storageSize(line.size),17,color,weight=FontWeight.SemiBold)
+                line.packageName?.let { AppSettingsKey(it,line.name) }
             }
         }
         if(items.size>expanded)Choice("제안 더 보기"){expanded+=10}

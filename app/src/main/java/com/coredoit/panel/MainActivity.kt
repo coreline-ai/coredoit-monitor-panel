@@ -37,6 +37,15 @@ class MainActivity: ComponentActivity() {
         super.onResume()
         lastTouch=android.os.SystemClock.elapsedRealtime()
         screenLock.refresh()
+        WatchContinuity.refresh(this)
+    }
+    override fun onPause() {
+        invalidateScanCache()
+        super.onPause()
+    }
+    override fun onTrimMemory(level:Int) {
+        if(level>=ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) invalidateScanCache()
+        super.onTrimMemory(level)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,6 +64,7 @@ class MainActivity: ComponentActivity() {
     override fun dump(prefix: String, fd: java.io.FileDescriptor?, writer: java.io.PrintWriter, args: Array<out String>?) {
         super.dump(prefix,fd,writer,args)
         writer.println(prefix + model.scans.report.value.diagnostic())
+        writer.println(prefix + Sampling.diagnostic())
         val data = model.live.value
         val valid = data.series.filter {
             it.perf.cpuLoad != null && (it.perf.gpuMHz != null || it.perf.gpuLoad != null)
@@ -110,6 +120,7 @@ class PanelModel(app: android.app.Application): AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             db.samples().clear()
             BatteryJournal.clear(getApplication<android.app.Application>())
+            StorageDays.clear(getApplication<android.app.Application>())
         }
     }
     override fun onCleared() { db.close() }

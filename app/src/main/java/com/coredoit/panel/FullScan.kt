@@ -39,9 +39,9 @@ private suspend fun probe(title:String,query:suspend ()->SectionResult):SectionR
     }
 }
 
-private fun storageStep(ctx:Context):ScanStep {
+private suspend fun storageStep(ctx:Context):ScanStep {
     val access=canQueryApps(ctx)
-    val slice=if(access) partition(ctx).slice else null
+    val slice=if(access) cachedPartition(ctx,refresh=true).slice else null
     if(slice!=null) {
         return ScanStep(STORAGE,"사용 ${storageSize(slice.total-slice.free)} · 여유 ${storageSize(slice.free)}",
             ScanStatus.COMPLETE)
@@ -156,19 +156,35 @@ internal suspend fun scanSections(
 
 internal suspend fun runFullScan(context:Context,onStep:suspend (ScanStep)->Unit) {
     val ctx=context.applicationContext
+    // A complete pass always refreshes its providers. It can join a pending
+    // read, but never reuses a result from a previous pass.
+    var measured:AppSpaceView.Result?=null
     scanSections(
         storage={ storageStep(ctx) },
-        apps={ queryAppSpace(ctx,summaryOnly=true) },
+        apps={ queryAppSpace(ctx,summaryOnly=true,refresh=true).also { measured=it as? AppSpaceView.Result } },
         usage={
-            val result=queryUsage(ctx,days=1,includeLabels=false)
+            val result=queryUsage(ctx,days=1,includeLabels=false,refresh=true)
             if(canQueryApps(ctx)) result else UsageView.Denied
         },
         files={
             val access=ctx.mediaAccess()
-            val result=if(access.any) readSpace(ctx,null) else SpaceRead()
+            val result=if(access.any) cachedSpace(ctx,null,refresh=true) else SpaceRead()
             if(ctx.mediaAccess()!=access) throw SecurityException()
             access to result
         },
         onStep=onStep
     )
+    // Do not write a daily sample for cancelled passes. A history failure
+    // must not turn six usable on-screen rows into a failed analysis.
+    withContext(Dispatchers.IO) {
+        currentCoroutineContext().ensureActive()
+        try {
+            val rows=measured?.takeIf { canQueryApps(ctx) }
+            captureStorageDay(ctx,rows?.rows,rows?.skipped==0)
+        } catch(e:CancellationException) {
+            throw e
+        } catch(_:Exception) {
+            ScanReads.gate.failure()
+        }
+    }
 }

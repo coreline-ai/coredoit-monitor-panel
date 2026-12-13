@@ -6,31 +6,31 @@ plugins {
 }
 
 android {
-    namespace 'com.coredoit.panel'
-    compileSdk 36
+    namespace = 'com.coredoit.panel'
+    compileSdk = 36
     defaultConfig {
-        applicationId 'com.coredoit.panel'
-        minSdk 29
-        targetSdk 36
-        versionCode 9
-        versionName '2.3.1'
+        applicationId = 'com.coredoit.panel'
+        minSdk = 29
+        targetSdk = 36
+        versionCode = 12
+        versionName = '2.5.0'
     }
     buildTypes {
         // Local, optimized install builds use the same key as the debug build.
         personal {
             initWith release
             matchingFallbacks = ['release']
-            signingConfig signingConfigs.debug
-            minifyEnabled true
-            shrinkResources true
+            signingConfig = signingConfigs.debug
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
-    buildFeatures { compose true }
+    buildFeatures { compose = true }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 }
 kotlin {
