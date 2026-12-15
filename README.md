@@ -1,44 +1,180 @@
-<p align="center">
+<div align="center">
   <a href="https://coredoit.com/"><img src="branding/logo.svg" width="76" height="76" alt="Coredoit"></a>
-</p>
+  <h1>Coredoit Panel</h1>
+  <p><kbd>v3.1.1</kbd> &nbsp; <kbd>Android 10+</kbd> &nbsp; <kbd>Kotlin</kbd> &nbsp; <kbd>Jetpack Compose</kbd> &nbsp; <kbd>Media3</kbd></p>
+  <p><strong>집에서 잠자던 태블릿에 다시 생명을 불어넣습니다.</strong><br>
+  한 대의 태블릿을 탁상시계, 디지털 액자, 음악 플레이어, 기기 상태 대시보드로 사용하세요.</p>
+  <p>
+    <a href="#시작-이야기">시작 이야기</a> ·
+    <a href="#기능별-화면">기능별 화면</a> ·
+    <a href="#시작하기">시작하기</a> ·
+    <a href="#개발과-검증">개발과 검증</a> ·
+    <a href="docs/guide.md">사용 가이드</a>
+  </p>
+</div>
 
-<h1 align="center">Coredoit Panel</h1>
+## 시작 이야기
 
-<p align="center">
-  <strong>안드로이드 태블릿에서 바로 보는 성능·배터리·저장공간 대시보드</strong><br>
-  PC나 루팅 없이 기기 상태를 확인하고, 어떤 앱과 파일이 공간을 차지하는지 살펴보세요.
-</p>
+집에 한동안 손이 가지 않던 태블릿이 한 대 있었습니다. 충전기를 꽂으면 화면은 여전히 잘 켜졌습니다. 다만 휴대폰과 노트북을 쓰다 보니 태블릿을 꺼낼 일이 좀처럼 없었습니다.
 
-<p align="center">
-  <kbd>v2.5.0</kbd> &nbsp; <kbd>Android 10+</kbd> &nbsp; <kbd>Kotlin</kbd> &nbsp; <kbd>Jetpack Compose</kbd>
-</p>
+**책상 위에 세워 두면, 매일 한 번쯤은 바라보게 되지 않을까?**
 
-<p align="center">
-  <a href="#v250-주요-변경점">v2.5.0 주요 변경점</a> ·
-  <a href="#시작하기">시작하기</a> ·
-  <a href="#자동-분석">자동 분석</a> ·
-  <a href="#권한과-데이터">권한과 데이터</a> ·
-  <a href="#개발과-검증">개발과 검증</a> ·
-  <a href="docs/guide.md">사용 가이드</a>
-</p>
+Coredoit Panel은 그 생각에서 출발했습니다. 처음에는 배터리가 얼마나 남았는지, 오래 켜 두면 얼마나 뜨거워지는지 한눈에 보고 싶었습니다. 그러다 문득 태블릿에서 가장 자주 보고 싶은 건 숫자보다 좋아하는 사진이라는 생각이 들었습니다. 그렇게 대시보드 옆에 디지털 액자가 생겼고, 사진을 보며 듣던 음악은 독립된 플레이어로 이어졌습니다.
 
-<img src="docs/assets/dashboard.svg" width="100%" alt="배터리, 메모리, 저장공간, CPU 사용률, GPU 클럭, 네트워크를 한 화면에 배치한 대시보드 예시">
+이제 아침에는 시간을 보고, 낮에는 음악을 고르고, 밤에는 밝기를 낮춘 야간 시계로 하루를 마무리할 수 있습니다. 서랍에 넣어 둔 태블릿에 다시 자리를 만들어 주는 것이 이 앱의 시작이자 지금도 지키고 싶은 목표입니다.
 
-<p align="center"><sub>기본 가로 배치를 재현한 예시입니다. 측정값은 예시 데이터이며 기기마다 지원하는 센서가 다릅니다.</sub></p>
+## 기능별 화면
 
-## v2.5.0 주요 변경점
+상단 **모드**에서 원하는 화면을 고르세요. 각 이미지를 누르면 1920 × 1200 원본을 볼 수 있습니다.
 
-v2.3.1 이후의 분석 안정화, 배터리 측정, 저장공간 분석을 하나의 앱에 통합했습니다. **중간 버전을 따로 설치하거나 새 권한을 허용할 필요가 없습니다.**
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/gallery.png"><img src="docs/assets/screenshots/gallery.png" width="100%" alt="잠든 고양이 사진 위에 시각과 배터리 잔량을 표시한 시계형 액자"></a><br>
+      <strong>디지털 액자</strong><br>
+      고른 사진에 시계와 날짜를 더하세요.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/premium.png"><img src="docs/assets/screenshots/premium.png" width="100%" alt="재즈 앨범 표지를 배경까지 확장한 Premium 화면"></a><br>
+      <strong>전체 화면 플레이어</strong><br>
+      곡이 바뀌면 배경도 표지 색을 따라 바뀝니다.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/desk.png"><img src="docs/assets/screenshots/desk.png" width="100%" alt="시간과 날짜 아래에 충전 상태와 CPU 및 메모리 사용률을 표시한 탁상시계"></a><br>
+      <strong>탁상시계</strong><br>
+      책상에서 시각과 충전 상태를 함께 확인하세요.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/dashboard.png"><img src="docs/assets/screenshots/dashboard.png" width="100%" alt="배터리와 메모리, 저장공간, CPU, GPU, 네트워크 카드가 있는 대시보드"></a><br>
+      <strong>대시보드</strong><br>
+      태블릿이 느려질 때 어디에 부하가 걸리는지 살펴보세요.
+    </td>
+  </tr>
+</table>
 
-| 궁금한 점 | 확인할 화면 | 새로 볼 수 있는 정보 |
+<sub>IM-H842에서 촬영했습니다. 대시보드·갤러리·음악 화면은 v3.1.1, 나머지 화면은 v3.1.0 기준입니다. 센서와 측정값은 기기마다 다릅니다.</sub>
+
+[기본 사진과 앨범 커버 11장의 촬영자 및 원본 보기](docs/photos.md)
+
+### 거실에서는 액자로, 침실에서는 시계로
+
+**모드 → 갤러리 → 선택 이미지만**에서 잠든 고양이나 꽃밭의 강아지 사진을 눌러 보세요. **모두 추가**를 누르면 호수, 해변, 벚꽃길, 안개 숲, 별빛 캠핑까지 일곱 장을 담을 수 있습니다. 기본 사진은 별도 권한 없이 오프라인으로 볼 수 있습니다.
+
+내 사진이나 폴더를 추가해도 좋습니다. **▶ 재생**을 누르세요. 재생 중 화면을 한 번 누르면 설정 버튼이 나타납니다. 앨범마다 사진, 전환 간격, 화면 스타일과 배경 음악을 따로 저장할 수 있습니다.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/gallery-options.png"><img src="docs/assets/screenshots/gallery-options.png" width="100%" alt="사진과 폴더를 선택하고 재생 결과를 미리 보는 갤러리 설정"></a><br>
+      <strong>사진 선택</strong><br>
+      개별 사진과 폴더 목록을 따로 관리합니다.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/gallery-split.png"><img src="docs/assets/screenshots/gallery-split.png" width="100%" alt="꽃밭의 강아지 사진 옆에 시계와 기기 상태를 나란히 배치한 분할형 액자"></a><br>
+      <strong>분할형 액자</strong><br>
+      사진을 가리지 않고 기기 상태를 볼 수 있습니다.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/night.png"><img src="docs/assets/screenshots/night.png" width="100%" alt="검은 바탕에 낮은 밝기로 시간을 표시하는 야간 시계"></a><br>
+      <strong>야간 시계</strong><br>
+      침대 옆에서는 밝기를 낮추고 시각을 크게 표시합니다.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/automation.png"><img src="docs/assets/screenshots/automation.png" width="100%" alt="시작 화면과 충전 연결, 야간 전환을 설정하는 자동화 메뉴"></a><br>
+      <strong>자동화</strong><br>
+      입력이 없을 때 액자로, 밤에는 시계로 전환하세요.
+    </td>
+  </tr>
+</table>
+
+[액자 설정과 제스처](docs/guide.md#갤러리) · [배경 음악과 취침 예약](docs/guide.md#배경-음악) · [충전·무입력·야간 자동화](docs/guide.md#자동화)
+
+### 좋아하는 음악을 큰 화면에서
+
+**모드 → 뮤직 플레이어**에서 내장 사운드 네 곡을 바로 듣거나 기기에 저장한 음악을 추가하세요. 다른 화면으로 이동해도 미니 플레이어와 Android 미디어 알림으로 재생을 제어할 수 있습니다.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/library.png"><img src="docs/assets/screenshots/library.png" width="100%" alt="내장 사운드 네 곡과 앨범, 아티스트, 폴더 검색 탭"></a><br>
+      <strong>음악 라이브러리</strong><br>
+      좋아하는 곡을 모아 플레이리스트를 만드세요.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/vinyl.png"><img src="docs/assets/screenshots/vinyl.png" width="100%" alt="빗소리 앨범 표지와 회전하는 LP, 톤암을 표시한 Vinyl 화면"></a><br>
+      <strong>Vinyl</strong><br>
+      곡을 재생하면 레코드가 돌고 톤암이 움직입니다.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/music.png"><img src="docs/assets/screenshots/music.png" width="100%" alt="음악을 들으며 갤러리로 이동할 수 있는 사진과 함께 보기 버튼"></a><br>
+      <strong>갤러리 연동</strong><br>
+      듣던 음악을 유지한 채 사진을 띄우세요.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/sound.png"><img src="docs/assets/screenshots/sound.png" width="100%" alt="취침 예약, 재생 속도, 크로스페이드와 이퀄라이저 설정"></a><br>
+      <strong>음향 설정</strong><br>
+      잠들기 전에는 한 곡이나 앨범이 끝날 때 멈추도록 예약하세요.
+    </td>
+  </tr>
+</table>
+
+**전체 화면**에서는 오른쪽 아래 조절 아이콘을 누르세요. Premium, Immersive, Vinyl, Spectrum, Minimal 중에서 스타일을 고르고 앨범 블러·원본·그라데이션·단색·갤러리 사진·직접 선택한 이미지로 배경을 바꿀 수 있습니다.
+
+[음악 라이브러리와 음향 설정](docs/guide.md#뮤직-플레이어) · [전체 화면 조작법](docs/guide.md#전체-화면-플레이어)
+
+### 오래 켜 두는 태블릿의 상태 확인
+
+PC나 루팅 없이 **대시보드**에서 충전 상태, 메모리, 저장공간, CPU, GPU와 네트워크를 확인합니다. 위젯 크기와 순서를 바꾸고 최대 6개 페이지와 8가지 테마로 화면을 꾸밀 수 있습니다.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/system.png"><img src="docs/assets/screenshots/system.png" width="100%" alt="CPU 사용률 추이와 코어별 주파수, GPU 정보"></a><br>
+      <strong>시스템</strong><br>
+      코어별 동작과 기기가 지원하는 센서를 확인하세요.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/battery.png"><img src="docs/assets/screenshots/battery.png" width="100%" alt="충전 상태와 배터리 건강도 측정 조건, 전력 흐름 탭"></a><br>
+      <strong>배터리</strong><br>
+      충전 구간과 화면을 켜고 끈 동안의 소모량을 비교하세요.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/analysis.png"><img src="docs/assets/screenshots/analysis.png" width="100%" alt="분석 진행률과 저장공간, 앱별 용량, 파일 색인 요약"></a><br>
+      <strong>저장공간 분석</strong><br>
+      어떤 앱과 파일이 공간을 차지하는지 확인하세요.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/editor.png"><img src="docs/assets/screenshots/editor.png" width="100%" alt="위젯 순서와 열 너비를 변경하는 대시보드 편집 화면"></a><br>
+      <strong>위젯 편집</strong><br>
+      자주 보는 항목을 키우고 순서를 바꾸세요.
+    </td>
+  </tr>
+</table>
+
+**네트워크**에서는 송수신 속도와 Wi-Fi 신호를 확인합니다. **모드**에는 차량 모드와 홈 런처도 있습니다. 다른 앱을 사용하는 동안 기기 상태를 보려면 [플로팅 모니터](docs/guide.md#자동화)를 켜세요.
+
+<details>
+<summary><strong>궁금한 증상별로 확인할 화면 찾기</strong></summary>
+
+| 궁금한 점 | 확인할 화면 | 확인할 수 있는 정보 |
 | --- | --- | --- |
 | 어떤 앱 때문에 여유 공간이 줄었나요? | [분석 → 용량 변화](docs/guide.md#용량-변화와-정리-순서) | 7·30·90일 사용량과 캐시를 제외한 앱 데이터 증가량 |
-| 큰 파일 중 무엇부터 확인할까요? | [분석 → 파일 분석](docs/guide.md#큰-파일과-중복-검사) | 100 MB~5 GB 크기 필터, 30~365일 수정일 필터, 내용이 같은 파일 그룹 |
+| 큰 파일 중 무엇부터 확인할까요? | [분석 → 파일 분석](docs/guide.md#큰-파일과-중복-검사) | 100 MB에서 5 GB까지의 크기 필터, 30일에서 365일까지의 수정일 필터, 내용이 같은 파일 그룹 |
 | 충전 속도와 배터리 소모가 달라졌나요? | [배터리 → 충전 비교 · 화면별 소모](docs/guide.md#배터리와-네트워크) | 충전 구간별 평균 전력과 잔량 변화, 화면이 켜지거나 꺼진 동안의 소모량 |
 | 측정 기록이 왜 끊겼나요? | [설정 → 개발자 진단](docs/guide.md#개발자-진단) | 측정 지연·읽기 실패, 앱 CPU·메모리 사용량, 분석 시간과 조회 결과 재사용 횟수 |
 
 > [!NOTE]
 > **예측 보류**는 측정 오류가 아닙니다. 저장공간 소진 예상은 최소 4일을 관측하고 첫 기록부터 72시간 이상 지난 뒤, 사용량이 꾸준히 증가할 때만 표시합니다. 배터리 건강도는 설계 용량을 알고 유효한 충전 기록 3회가 일관될 때만 추정합니다.
+
+</details>
 
 ## 시작하기
 
@@ -54,27 +190,16 @@ v2.3.1 이후의 분석 안정화, 배터리 측정, 저장공간 분석을 하�
 
 JDK 17 또는 21과 Android SDK 36을 준비합니다. Gradle은 저장소에 포함된 Wrapper를 사용합니다.
 
-```sh
+```bash
 git clone https://github.com/coreline-ai/coredoit-monitor-panel.git
 cd coredoit-monitor-panel
 ./gradlew :app:assemblePersonal
 ```
 
-결과물: `app/build/outputs/apk/personal/app-personal.apk` · Windows에서는 `./gradlew` 대신 `gradlew.bat`을 사용합니다.
+APK는 `app/build/outputs/apk/personal/app-personal.apk`에 생성됩니다. Windows에서는 `./gradlew` 대신 `gradlew.bat`을 사용합니다.
 
 > [!IMPORTANT]
 > 개인용 빌드는 로컬 개발 키로 서명합니다. 기존 앱을 유지하며 업데이트하려면 패키지명(`com.coredoit.panel`)과 서명 키가 모두 같아야 합니다. 서명이 다르면 기존 앱을 삭제하지 말고 먼저 원래 빌드 환경을 확인하세요.
-
-## 무엇을 볼 수 있나요?
-
-| 화면 | 할 수 있는 일 |
-| --- | --- |
-| **대시보드** | 실시간 그래프, 위젯 크기·순서 편집, 최대 6개 페이지와 8가지 테마 |
-| **시스템** | 코어별 CPU 추정 사용률, GPU 클럭 또는 사용률, 센서별 온도와 발열 상태 |
-| **배터리** | 충전 속도 비교, 배터리 측 전력, 화면 상태별 소모량, 상시 전원 기록, 건강도와 잔여 시간 추정 |
-| **네트워크** | 기기 송수신 속도, Wi-Fi 신호와 링크 속도, 직접 시작하는 인터넷 속도 테스트 |
-| **분석** | 용량 구성도와 변화 추이, 데이터 증가 앱, 대용량·중복 파일, 정리 제안, 앱 사용 시간 |
-| **모드** | 탁상·야간 시계, 차량 모드, 선택형 홈 런처, 충전·온도 알림 및 플로팅 모니터 |
 
 ## 자동 분석
 
@@ -88,10 +213,10 @@ cd coredoit-monitor-panel
 
 **진행률 100%**는 여섯 항목의 점검이 끝났다는 뜻입니다. 일부만 집계했거나 권한이 필요한 항목, 조회에 실패한 항목은 별도로 표시합니다. Android가 공개하지 않는 파일까지 전부 읽었다는 의미는 아닙니다.
 
-- **자동 재분석**: 기본은 끄기입니다. 1분·15분·1시간·6시간·하루 중 선택할 수 있습니다. 앱이 뒤로 가면 멈추고, 주기가 지났다면 돌아왔을 때 한 번 갱신합니다.
-- **폴더 지정**: 기본 색인에 없는 파일은 원하는 로컬 폴더만 선택해 확인합니다. 선택한 폴더와 기본 색인의 용량을 합산하지 않습니다.
-- **중복 검사**: 파일 크기가 같은 후보를 찾은 뒤, 직접 **비교 시작**을 눌렀을 때만 내용을 읽어 SHA-256으로 비교합니다.
-- **용량 변화**: **설정 → 기기 내 측정 이력 저장**을 켜고 전체 분석을 실행하세요. 첫 기록은 기준값이 되고, 다음 분석부터 변화량을 볼 수 있습니다. 일별 용량은 최대 90일, 앱별 데이터 크기는 최대 30일 보관합니다.
+- **자동 재분석**은 기본으로 꺼져 있습니다. 1분·15분·1시간·6시간·하루 중 선택할 수 있습니다. 앱이 뒤로 가면 멈추고, 주기가 지났다면 돌아왔을 때 한 번 갱신합니다.
+- **폴더 지정**으로 기본 색인에 없는 파일도 원하는 로컬 폴더만 선택해 확인합니다. 선택한 폴더와 기본 색인의 용량을 합산하지 않습니다.
+- **중복 검사**는 파일 크기가 같은 후보를 찾은 뒤, 직접 **비교 시작**을 눌렀을 때만 내용을 읽어 SHA-256으로 비교합니다.
+- **용량 변화**를 보려면 **설정 → 기기 내 측정 이력 저장**을 켜고 전체 분석을 실행하세요. 첫 기록은 기준값이 되고, 다음 분석부터 변화량을 볼 수 있습니다. 일별 용량은 최대 90일, 앱별 데이터 크기는 최대 30일 보관합니다.
 
 > [!TIP]
 > 공간이 부족하다면 **분석 → 정리 제안**에서 **재생성 가능 · 필요 여부 확인 · 백업 우선 · 보존 권장**으로 나눠 살펴보세요. 앱과 파일 목록은 서로 겹칠 수 있어 표시된 용량을 합산하면 안 됩니다. 분석 화면은 파일을 삭제하거나 앱을 제거하지 않습니다.
@@ -103,20 +228,45 @@ cd coredoit-monitor-panel
 | 선택 권한 | 필요한 기능 |
 | --- | --- |
 | 사용 정보 접근 | 앱별 용량, 캐시 및 사용 시간 분석 |
-| 저장공간 또는 사진·영상·오디오 | Android 버전과 허용 범위에 따른 파일·미디어 집계 |
+| 저장공간 또는 사진·영상·오디오 | Android 버전과 허용 범위에 따른 파일·미디어 집계, 기기 음악 목록 불러오기 |
+| 시스템 파일 선택기 | 지정한 사진·음악·폴더를 다시 열기 위한 읽기 권한 |
 | 알림 | 사용자가 직접 시작하는 백그라운드 배터리 측정 |
 | 다른 앱 위에 표시 | 플로팅 모니터 |
 | 기기 관리자 → 화면 잠금 | 앱 상단을 두 번 탭해 화면 잠그기 |
 
-자동 분석은 파일 내용이나 앱 사용 기록을 외부로 보내지 않습니다. **네트워크 → 3 MB 테스트 시작**은 예외적으로 인터넷을 사용합니다. 이때 Cloudflare에 IP 주소가 전달되며 데이터 요금이 발생할 수 있습니다.
+자동 분석은 파일 내용이나 앱 사용 기록을 외부로 보내지 않습니다. **네트워크 → 3 MB 테스트 시작**을 누르면 인터넷을 사용합니다. 이때 Cloudflare에 IP 주소가 전달되며 데이터 요금이 발생할 수 있습니다.
 
 [기록 보관 기간과 권한별 동작 보기 →](docs/guide.md#데이터와-권한)
 
+## 버전별 발자취
+
+| 버전 | 달라진 점 |
+| --- | --- |
+| v2.5.0 | v2.3.1 이후의 분석 안정화, 배터리 충전 비교, 앱과 파일의 용량 변화 추적을 통합했습니다. |
+| v2.6.0 | 사진과 폴더를 골라 재생하는 디지털 액자와 시간대별 앨범을 추가했습니다. |
+| v2.7.0 | 액자에 재즈·피아노·자연 소리·빗소리와 사용자가 고른 음악을 더했습니다. |
+| v3.0.0 | 갤러리에서 독립해 백그라운드에서도 재생되는 뮤직 플레이어를 만들었습니다. |
+| v3.1.0 | 앨범 표지가 화면 전체로 이어지는 플레이어와 다섯 가지 감상 스타일을 추가했습니다. |
+| **v3.1.1** | 기본 사진 7장과 내장 음악 커버 4장을 담고, 사진의 색을 살리도록 전체 화면 배경을 조정했습니다. |
+
 ## 개발과 검증
 
-```sh
-./gradlew :app:testDebugUnitTest :app:lintDebug :app:assemblePersonal
+```bash
+./gradlew :app:testDebugUnitTest :app:assemblePersonal
+./gradlew :app:lintDebug
 ```
+
+| v3.1.1 · 버전 코드 17 | 검증 결과 |
+| --- | --- |
+| JVM 단위 테스트 | **176개 통과** · 실패 및 건너뜀 없음 |
+| 개인용 APK | 빌드 성공 · 필수 린트 검사 통과 |
+| Debug Lint | **오류 30개 · 경고 46개**. 오류는 모두 Media3 API 사용에 필요한 옵트인 표시와 관련됩니다. |
+| IM-H842 · Android 14 | 업데이트 설치, 기본 사진 개별·전체 추가, 시계·분할 재생, 내장 커버 4종과 Premium·Vinyl 전환 확인 |
+
+장시간 전력 소모와 발열, 블루투스 장치별 동작, 구형 Android에서의 전체 화면 재생은 추가 검증이 필요합니다. [측정 기준과 한계](docs/guide.md#측정-기준)를 참고하세요.
+
+<details>
+<summary><strong>v2.5.0 검증 기록</strong></summary>
 
 | v2.5.0 검증 항목 | 결과 |
 | --- | --- |
@@ -126,7 +276,9 @@ cd coredoit-monitor-panel
 | P11 저장공간 분석 | 자동 1회·수동 3회 오류 없음. 자정 전후 일별 집계, 크기·수정일 필터, 기기 내 중복 비교 확인 |
 | 장기 동작 모의 테스트 | 24시간 분량의 표본 86,400개와 분석 1,440회로 검증했습니다. 실제 24시간 연속 운전과 장기 예측 정확도는 검증하지 않았습니다. |
 
-다른 기기에서의 동작은 아직 검증하지 않았습니다. P11에서는 GPU 클럭만 읽을 수 있어 사용률로 환산하지 않습니다. [측정 기준과 한계](docs/guide.md#측정-기준)를 참고하세요.
+P11에서는 GPU 클럭만 읽을 수 있어 사용률로 환산하지 않습니다.
+
+</details>
 
 <details>
 <summary><strong>소스 구조와 테스트 위치</strong></summary>
@@ -134,6 +286,9 @@ cd coredoit-monitor-panel
 | 영역 | 주요 파일 |
 | --- | --- |
 | 앱과 대시보드 | [MainActivity.kt](app/src/main/java/com/coredoit/panel/MainActivity.kt) · [Panel.kt](app/src/main/java/com/coredoit/panel/Panel.kt) |
+| 갤러리·배경 음악 | [Gallery.kt](app/src/main/java/com/coredoit/panel/Gallery.kt) · [GallerySound.kt](app/src/main/java/com/coredoit/panel/GallerySound.kt) |
+| 음악 재생·미디어 세션 | [MusicDeck.kt](app/src/main/java/com/coredoit/panel/MusicDeck.kt) · [MusicService.kt](app/src/main/java/com/coredoit/panel/MusicService.kt) |
+| 전체 화면·배경 | [FullPlayer.kt](app/src/main/java/com/coredoit/panel/FullPlayer.kt) · [PlayerArtwork.kt](app/src/main/java/com/coredoit/panel/PlayerArtwork.kt) |
 | 초기 설정·권한 | [DeviceProfile.kt](app/src/main/java/com/coredoit/panel/DeviceProfile.kt) · [AccessWizard.kt](app/src/main/java/com/coredoit/panel/AccessWizard.kt) |
 | 분석과 주기 관리 | [FullScan.kt](app/src/main/java/com/coredoit/panel/FullScan.kt) · [ScanSession.kt](app/src/main/java/com/coredoit/panel/ScanSession.kt) · [AnalysisPanel.kt](app/src/main/java/com/coredoit/panel/AnalysisPanel.kt) |
 | 저장공간 | [AppSpaceQuery.kt](app/src/main/java/com/coredoit/panel/AppSpaceQuery.kt) · [FileSpaceSource.kt](app/src/main/java/com/coredoit/panel/FileSpaceSource.kt) · [StorageDays.kt](app/src/main/java/com/coredoit/panel/StorageDays.kt) |
