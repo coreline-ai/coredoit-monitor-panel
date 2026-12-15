@@ -12,11 +12,15 @@ data class Rules(
     val idleMinutes: Int = 0,
     val chargeLimit: Int = 80,
     val warm: Int = 42,
-    val start: String = "Dash"
+    val start: String = "Dash",
+    val galleryIdle:Boolean=false,val galleryCharge:Boolean=false,val galleryUnplug:Boolean=false,
+    val galleryNight:Boolean=false,val galleryLow:Boolean=true
 ) {
     fun encode(): JSONObject = JSONObject()
         .put("chargeView",chargeView).put("night",night).put("from",from).put("until",until)
         .put("saver",saver).put("idleMinutes",idleMinutes).put("chargeLimit",chargeLimit)
+        .put("galleryIdle",galleryIdle).put("galleryCharge",galleryCharge).put("galleryUnplug",galleryUnplug)
+        .put("galleryNight",galleryNight).put("galleryLow",galleryLow)
         .put("warm",warm).put("start",start)
 
     fun darkAt(hour:Int):Boolean = night && from != until &&
@@ -28,7 +32,8 @@ data class Rules(
                 obj.optInt("from",22).coerceIn(0,23),obj.optInt("until",7).coerceIn(0,23),
                 obj.optBoolean("saver"),obj.optInt("idleMinutes").takeIf { it in listOf(0,1,2,5,10,30) } ?: 0,
                 obj.optInt("chargeLimit",80).coerceIn(50,100),obj.optInt("warm",42).coerceIn(35,50),
-                obj.optString("start","Dash"))
+                obj.optString("start","Dash"),obj.optBoolean("galleryIdle"),obj.optBoolean("galleryCharge"),
+                obj.optBoolean("galleryUnplug"),obj.optBoolean("galleryNight"),obj.optBoolean("galleryLow",true))
         }
     }
 }

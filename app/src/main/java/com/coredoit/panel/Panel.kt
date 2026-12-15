@@ -45,6 +45,8 @@ enum class Page(val title:String,val icon:ImageVector) {
     Insights("분석",Icons.Rounded.Insights),
     Prefs("설정",Icons.Rounded.Settings),
     Desk("탁상시계",Icons.Rounded.Schedule),
+    Music("뮤직 플레이어",Icons.Rounded.LibraryMusic),
+    Gallery("갤러리",Icons.Rounded.PhotoLibrary),
     Night("야간 시계",Icons.Rounded.DarkMode),
     Car("차량 모드",Icons.Rounded.DirectionsCar),
     Launcher("런처",Icons.Rounded.RocketLaunch),
@@ -68,17 +70,37 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
     val records by model.history.collectAsStateWithLifecycle()
     val sensorFailures by Sampling.failures.collectAsStateWithLifecycle()
     val rules=options.rules
+    val book=remember { Albums(activity.getSharedPreferences("gallery",0),activity.getSharedPreferences("player",0)) }
+    val restoreMusic=remember {
+        val music=Album(activity.getSharedPreferences("player",0),"music")
+        !model.firstSetup && activity.homeEvent.intValue==0 && music.flag("restoreFull") && music.flag("wasFull")
+    }
     var page by rememberSaveable { mutableStateOf(
-        if(model.firstSetup && activity.homeEvent.intValue==0) Page.Setup else startPage(rules)) }
+        if(restoreMusic) Page.Music else if(model.firstSetup && activity.homeEvent.intValue==0) Page.Setup else startPage(rules)) }
+    var fullMusic by rememberSaveable { mutableStateOf(restoreMusic) }
+    LaunchedEffect(page,fullMusic){
+        if(page!=Page.Music) fullMusic=false
+        val music=MusicHub.current?.settings ?: Album(activity.getSharedPreferences("player",0),"music")
+        if(music.flag("wasFull")!=fullMusic) music.set("wasFull",fullMusic)
+    }
     var storageFirst by rememberSaveable { mutableStateOf(false) }
     var setupOrigin by rememberSaveable { mutableStateOf(startPage(rules)) }
+    var nightReturn by rememberSaveable { mutableStateOf(false) }
     fun navigate(target:Page) {
+        nightReturn=false
         if(page==Page.Setup && target!=Page.Setup) model.finishSetup()
         if(target==Page.Setup && page!=Page.Setup) setupOrigin=page
         storageFirst=false
         page=target
     }
     val hour=Instant.ofEpochMilli(live.now.time).atZone(ZoneId.systemDefault()).hour
+    var profile by rememberSaveable {mutableStateOf(book.active(hour))}
+    val album=book.album(profile)
+    var editingAlbum by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(page,hour,editingAlbum){
+        if(page!=Page.Gallery) editingAlbum=false
+        if(page!=Page.Gallery || !editingAlbum) profile=book.active(hour)
+    }
     val style=when {
         page==Page.Night -> nightPalette
         rules.darkAt(hour) -> themes[1]
@@ -92,8 +114,17 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
     val current=index.coerceIn(options.layout.boards.indices)
     val state=BoardState(model,live,options,records,::navigate,{ if(!options.locked) editing=true },
         { navigate(Page.Insights);storageFirst=true })
+    var observedMusic by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(activity.musicEvent.intValue) {
+        if(activity.musicEvent.intValue>0 && activity.musicEvent.intValue!=observedMusic) {
+            showModes=false;editing=false
+            navigate(Page.Music)
+        }
+        observedMusic=activity.musicEvent.intValue
+    }
     LaunchedEffect(activity.homeEvent.intValue){
         if(activity.homeEvent.intValue>0 && activity.homeEvent.intValue!=observedHome) {
+            nightReturn=false
             page=Page.Launcher
             showModes=false
             editing=false
@@ -103,16 +134,25 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
     LaunchedEffect(live.now.uptime,rules.chargeView){
         if(live.now.uptime>0L){
             val power=live.now.plugged
-            if(!editing && !showModes && rules.chargeView) chargingDestination(previousPower,power,page)?.let {page=it}
-            previousPower=power
-            if(!editing && !showModes && rules.idleMinutes>0 &&
-                page in listOf(Page.Dash,Page.Device,Page.Net,Page.Power,Page.Launcher) &&
-                live.now.uptime-activity.lastTouch>=rules.idleMinutes*MINUTE) {
-                page=if(rules.darkAt(hour))Page.Night else Page.Desk
+            val idle=rules.idleMinutes>0 && live.now.uptime-activity.lastTouch>=rules.idleMinutes*MINUTE &&
+                page in listOf(Page.Dash,Page.Device,Page.Net,Page.Power,Page.Launcher)
+            if(!editing && !showModes) {
+                val gallery=galleryDestination(rules,page,previousPower,power,live.now.level,hour,
+                    idle,page==Page.Gallery && album.running,nightReturn)
+                if(gallery!=null) {
+                    nightReturn=gallery==Page.Night
+                    page=gallery
+                } else if(!nightReturn && rules.chargeView && !(power && rules.galleryCharge)) {
+                    chargingDestination(previousPower,power,page)?.let { page=it }
+                }
+                if(idle && gallery==null && page!=Page.Gallery && !rules.galleryIdle)
+                    page=if(rules.darkAt(hour)) Page.Night else Page.Desk
             }
+            previousPower=power
+
         }
     }
-    LaunchedEffect(options.keep) { activity.keepScreen(options.keep) }
+    LaunchedEffect(options.keep,album,album.running,fullMusic) { if(!fullMusic) activity.keepScreen(options.keep || (album.running && album.flag("awake",true))) }
     BackHandler(editing || page!=Page.Dash) {
         if(editing) editing=false else navigate(when(page) {
             Page.Diagnostics -> Page.Prefs
@@ -140,7 +180,15 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
             // Reserve the bars even during transient swipes. Union prevents counting the
             // same bottom area twice when both the IME and navigation bar are visible.
             val safe = WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility)
-            BoxWithConstraints(Modifier.fillMaxSize().background(style.bg).windowInsetsPadding(safe)){
+            if(page==Page.Music && fullMusic) {
+                FullPlayer(state,MusicHub.get(activity)){fullMusic=false}
+            } else if(page==Page.Gallery) key(profile) {
+                Gallery(state,album,book,editingAlbum,{editingAlbum=it}) { id ->
+                    book.select(id)
+                    editingAlbum=true
+                    profile=id
+                }
+            } else BoxWithConstraints(Modifier.fillMaxSize().background(style.bg).windowInsetsPadding(safe)){
                 val rail=maxWidth>=700.dp && maxHeight>=530.dp
                 if(editing){
                     EditScreen(state,current) { n -> index=n;editing=false;page=Page.Dash }
@@ -149,6 +197,8 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
                     Column(Modifier.weight(1f).fillMaxHeight()){
                         Column(Modifier.weight(1f).padding(horizontal=if(compact)12.dp else 24.dp)){
                             Header(state,page,rail){showModes=true}
+                            if(page!=Page.Music && page!=Page.Setup && page!=Page.Night &&
+                                !(page==Page.Dash && options.layout.boards[current].tiles.any {it.type==Tile.Music})) MiniMusic(state)
                             if(page==Page.Dash || page==Page.Auto) ResumeHint(state,page)
                             val warning=when {
                                 sensorFailures>0 -> "센서 응답 지연 · 마지막 값을 유지하고 있습니다. 자동 재시도 중 (${sensorFailures}회)"
@@ -170,6 +220,8 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
                                         Page.Setup->InitialSetup(state)
                                         Page.Diagnostics->DeveloperDiagnostics(state)
                                         Page.Desk,Page.Night->DeskClock(state,page==Page.Night)
+                                        Page.Music->MusicPage(state){fullMusic=true}
+                                        Page.Gallery->Unit
                                         Page.Car->CarView(state)
                                         Page.Launcher->LauncherView(state)
                                         Page.Auto->AutomationPanel(state)
@@ -304,6 +356,7 @@ internal fun grid(slots:List<Slot>,width:Int):List<List<Slot>> {
             val font=LocalDensity.current.fontScale
             val mins=rows.map { row->row.maxOf { item->when(item.type){
                 Tile.Shortcuts->if(width in 580..959 && item.width==12)144 else 88
+                Tile.Music->80
                 Tile.Favorites->112
                 Tile.Device,Tile.Cpu,Tile.Gpu->236
                 Tile.Traffic,Tile.Heat,Tile.Levels->236
@@ -341,6 +394,7 @@ internal fun grid(slots:List<Slot>,width:Int):List<List<Slot>> {
     val c=tint(tones.getOrNull(slot.color-1) ?: slot.type.defaultColor())
     val t=slot.type
     when(t){
+        Tile.Music->MiniMusic(s,m,true)
         Tile.Device->DeviceTile(s,m,c)
         Tile.Cpu,Tile.Gpu->PerformanceTile(s,m,t,c,true)
         Tile.Traffic->Traffic(s,m,c,true)

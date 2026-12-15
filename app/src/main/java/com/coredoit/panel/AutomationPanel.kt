@@ -164,10 +164,16 @@ import androidx.core.content.ContextCompat
                     Values("야간 종료",listOf(5,6,7,8,9,10),r.until,"시"){save(r.copy(until=it))}
                 }
                 Spacer(Modifier.height(10.dp))
-                Values("입력이 없을 때 탁상시계로 전환",listOf(0,1,2,5,10,30),r.idleMinutes,"분"){
+                Values(if(r.galleryIdle) "입력이 없을 때 갤러리로 전환" else "입력이 없을 때 탁상시계로 전환",listOf(0,1,2,5,10,30),r.idleMinutes,"분"){
                     save(r.copy(idleMinutes=it))
                 }
-                Txt("대시보드·성능·배터리·네트워크·런처에서만 동작합니다. 야간에는 야간 시계가 열립니다.",13,p.muted,lines=4)
+                Txt("대시보드·성능·배터리·네트워크·런처에서만 동작합니다. 0분은 자동 전환을 끕니다.",13,p.muted,lines=4)
+                Toggle("무입력 시 갤러리 사용",r.galleryIdle){save(r.copy(galleryIdle=it))}
+                Toggle("충전 연결 시 갤러리 우선",r.galleryCharge){save(r.copy(galleryCharge=it))}
+                Toggle("충전 분리 시 액자에서 홈으로",r.galleryUnplug){save(r.copy(galleryUnplug=it))}
+                Toggle("액자 → 야간 시계 → 아침 복귀",r.galleryNight){save(r.copy(galleryNight=it))}
+                if(r.galleryNight) Txt("야간 ${r.from}시~${r.until}시 · 어두운 테마 설정에서 시간 변경",13,p.muted,lines=2)
+                Toggle("배터리 15% 이하 액자 종료",r.galleryLow){save(r.copy(galleryLow=it))}
                 Toggle("앱을 보는 동안 화면 유지",o.keep){s.change(o.copy(keep=it))}
             }
         },{m->

@@ -34,8 +34,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 
-val extraModes=listOf(Page.Desk,Page.Night,Page.Car,Page.Launcher,Page.Auto)
-val startModes=listOf(Page.Dash,Page.Device,Page.Power,Page.Net,Page.Desk,Page.Night,Page.Car,Page.Launcher)
+val extraModes=listOf(Page.Desk,Page.Gallery,Page.Music,Page.Night,Page.Car,Page.Launcher,Page.Auto)
+val startModes=listOf(Page.Dash,Page.Device,Page.Power,Page.Net,Page.Desk,Page.Gallery,Page.Music,Page.Night,Page.Car,Page.Launcher)
 fun startPage(r:Rules)=startModes.find { it.name==r.start } ?: Page.Dash
 val nightPalette=Palette("야간",Color.Black,Color(0xff140f10),Color(0xffed9876),Color(0xffffcfaf),Color(0xffac8776))
 
@@ -46,6 +46,8 @@ val nightPalette=Palette("야간",Color.Black,Color(0xff140f10),Color(0xffed9876
         Triple(Page.Power,"배터리","충전 기록과 건강도"),
         Triple(Page.Net,"네트워크","연결 품질과 속도 검사"),
         Triple(Page.Desk,"탁상시계","시간과 기기 상태"),
+        Triple(Page.Music,"뮤직 플레이어","내 음악과 플레이리스트"),
+        Triple(Page.Gallery,"갤러리","사진과 폴더 · 디지털 액자"),
         Triple(Page.Night,"야간 시계","눈부심을 줄인 화면"),
         Triple(Page.Car,"차량 모드","큰 버튼과 미디어"),
         Triple(Page.Launcher,"런처","즐겨찾기와 기본 홈"),

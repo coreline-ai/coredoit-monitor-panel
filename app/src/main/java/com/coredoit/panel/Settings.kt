@@ -12,7 +12,7 @@ enum class Tile(val title: String, val span: Int) {
     Battery("배터리",4), Memory("메모리",4), Disk("저장공간",4),
     Traffic("네트워크",4), Device("기기 정보",5), Shortcuts("빠른 제어",12),
     Heat("배터리 온도",6), Levels("배터리 추이",6), Favorites("즐겨찾기",12),
-    Time("시계",4), Cpu("CPU 모니터",4), Gpu("GPU 모니터",4)
+    Time("시계",4), Cpu("CPU 모니터",4), Gpu("GPU 모니터",4), Music("뮤직 플레이어",12)
 }
 data class Slot(val type: Tile, val width: Int = type.span, val color: Int = 0, val cell: Cell?=null)
 private val home = listOf(Tile.Battery,Tile.Memory,Tile.Disk,Tile.Cpu,Tile.Gpu,Tile.Traffic,Tile.Shortcuts)

@@ -20,6 +20,7 @@ class MainActivity: ComponentActivity() {
 
     val screenLock by lazy { ScreenLock(this) }
 
+    val musicEvent=mutableIntStateOf(0)
     val homeEvent = mutableIntStateOf(0)
     var lastTouch = android.os.SystemClock.elapsedRealtime()
         private set
@@ -31,6 +32,7 @@ class MainActivity: ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if(intent.action=="com.coredoit.panel.MUSIC") musicEvent.intValue++
         if (intent.hasCategory(Intent.CATEGORY_HOME)) homeEvent.intValue++
     }
     override fun onResume() {
@@ -51,6 +53,7 @@ class MainActivity: ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if(savedInstanceState==null && intent.action=="com.coredoit.panel.MUSIC") musicEvent.intValue++
         // Keep the native controls visible. Insets are applied once at the root.
         WindowCompat.getInsetsController(window,window.decorView).show(WindowInsetsCompat.Type.systemBars())
         if (savedInstanceState==null && intent.hasCategory(Intent.CATEGORY_HOME)) homeEvent.intValue++

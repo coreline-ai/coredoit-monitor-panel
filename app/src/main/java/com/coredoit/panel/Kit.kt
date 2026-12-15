@@ -68,6 +68,7 @@ fun Tile.glyph()=when(this){
     Tile.Heat->Icons.Rounded.Thermostat
     Tile.Levels->Icons.AutoMirrored.Rounded.ShowChart
     Tile.Favorites->Icons.Rounded.Star
+    Tile.Music->Icons.Rounded.LibraryMusic
     Tile.Time->Icons.Rounded.Schedule
     Tile.Cpu->Icons.Rounded.DeveloperBoard
     Tile.Gpu->Icons.Rounded.ViewInAr
