@@ -95,6 +95,8 @@ private val labels=listOf("시계","날짜","배터리","충전 상태","온도"
                 }
                 if(show(0)) line(values[0]!!,size*2)
                 if(show(1)) line(values[1]!!)
+                val mac=LocalMac.current
+                if(mac.settings.flag("overlay")) mac.summary()?.let { line(it);if(split)line("태블릿") }
                 values.drop(2).mapIndexedNotNull { i,v -> v?.takeIf { show(i+2) } }
                     .chunked(if(split)1 else 3).forEach { line(it.joinToString("  ·  ")) }
             }

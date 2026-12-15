@@ -1,12 +1,13 @@
 <div align="center">
   <a href="https://coredoit.com/"><img src="branding/logo.svg" width="76" height="76" alt="Coredoit"></a>
   <h1>Coredoit Panel</h1>
-  <p><kbd>v3.1.1</kbd> &nbsp; <kbd>Android 10+</kbd> &nbsp; <kbd>Kotlin</kbd> &nbsp; <kbd>Jetpack Compose</kbd> &nbsp; <kbd>Media3</kbd></p>
+  <p><kbd>v5.0.1</kbd> &nbsp; <kbd>Android 10+</kbd> &nbsp; <kbd>Kotlin</kbd> &nbsp; <kbd>Jetpack Compose</kbd> &nbsp; <kbd>Media3</kbd> &nbsp; <kbd>SwiftUI</kbd></p>
   <p><strong>집에서 잠자던 태블릿에 다시 생명을 불어넣습니다.</strong><br>
   한 대의 태블릿을 탁상시계, 디지털 액자, 음악 플레이어, 기기 상태 대시보드로 사용하세요.</p>
   <p>
     <a href="#시작-이야기">시작 이야기</a> ·
     <a href="#기능별-화면">기능별 화면</a> ·
+    <a href="#mac-companion">Mac Companion</a> ·
     <a href="#시작하기">시작하기</a> ·
     <a href="#개발과-검증">개발과 검증</a> ·
     <a href="docs/guide.md">사용 가이드</a>
@@ -54,7 +55,7 @@ Coredoit Panel은 그 생각에서 출발했습니다. 처음에는 배터리가
   </tr>
 </table>
 
-<sub>IM-H842에서 촬영했습니다. 대시보드·갤러리·음악 화면은 v3.1.1, 나머지 화면은 v3.1.0 기준입니다. 센서와 측정값은 기기마다 다릅니다.</sub>
+<sub>IM-H842에서 촬영했습니다. 대시보드·갤러리·음악 화면은 v3.1.1, Mac 대시보드는 v4.3.0, Mac 시계는 v4.0.0, 나머지 화면은 v3.1.0 기준입니다. 센서와 측정값은 기기마다 다릅니다.</sub>
 
 [기본 사진과 앨범 커버 11장의 촬영자 및 원본 보기](docs/photos.md)
 
@@ -176,6 +177,40 @@ PC나 루팅 없이 **대시보드**에서 충전 상태, 메모리, 저장공�
 
 </details>
 
+## Mac Companion
+
+**5.0.1 · AI 사용량**에서 Claude Code와 Codex의 지원 한도, Grok의 최근 세션 토큰을 확인할 수 있습니다. Mac의 이번 공유에서 AI 사용량을 허용하세요. 값이 없는 경우 대기 상태로 표시합니다. [설치·복원과 서비스별 한계](docs/mac-companion.md) · [개발 및 검증 기록](dev-plan/implement_20261215_202508.md)
+
+Mac 설정에서 프로세서, 메모리, 네트워크, 저장 공간의 위치와 너비를 바꿀 수 있습니다.
+
+
+태블릿을 Mac 옆에 두고 빌드 중 CPU 부하와 메모리, 외장 SSD의 여유 공간을 확인해 보세요. 태블릿 자체 상태와 Mac 상태를 한 화면에서 비교할 수 있습니다.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/mac-dashboard.png"><img src="docs/assets/screenshots/mac-dashboard.png" width="100%" alt="Wi-Fi로 연결한 Apple M4와 IM-H842의 실시간 상태 비교"></a><br>
+      <strong>Mac 대시보드</strong><br>
+      전체 화면에서 CPU·RAM과 최근 60초 송수신 추이를 확인하세요.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/mac-clock.png"><img src="docs/assets/screenshots/mac-clock.png" width="100%" alt="탁상시계의 태블릿 상태 아래 노란색 Mac CPU와 RAM 표시"></a><br>
+      <strong>탁상시계와 Mac</strong><br>
+      시계 아래에 필요한 Mac 지표만 골라 표시하세요.
+    </td>
+  </tr>
+</table>
+
+[4.3.0 실시간 전체 화면](docs/assets/screenshots/mac-full-live.png) · [사진 배경 전체 화면](docs/assets/screenshots/mac-full.png) · [세로 화면과 글꼴 130%](docs/assets/screenshots/mac-portrait.png)
+
+1. Mac에서 메뉴 막대 앱을 열고 **로컬 네트워크 → 공유 시작 → 태블릿 초대**를 누릅니다.
+2. 태블릿의 **모드 → Mac Companion**에서 Mac을 검색하거나 주소를 입력합니다.
+3. 두 기기의 코드가 같은지 대조한 후 승인합니다. 처음에는 읽기 전용입니다. 필요한 제어만 Mac에서 켜세요.
+
+음악, 음량, 지원되는 화면 밝기, 등록한 앱과 발표 제어를 선택할 수 있습니다. 자동화를 켜면 연결 시 대시보드로 전환하고 연결 해제 후 기존 액자로 돌아갑니다. Mac 없이도 기존 기능을 사용할 수 있습니다.
+
+[Mac 앱 빌드와 설치 · Wi-Fi 및 개발용 USB 연결 · 권한 해제](docs/mac-companion.md) · [구현 및 검증 기록](dev-plan/implement_20261215_190823.md)
+
 ## 시작하기
 
 **처음 설치한다면** 태블릿에서 APK를 설치하고 Coredoit Panel을 엽니다. 저장소에는 APK를 포함하지 않으므로, APK가 없다면 [소스에서 직접 빌드](#소스에서-apk-만들기)하세요.
@@ -234,6 +269,8 @@ APK는 `app/build/outputs/apk/personal/app-personal.apk`에 생성됩니다. Win
 | 다른 앱 위에 표시 | 플로팅 모니터 |
 | 기기 관리자 → 화면 잠금 | 앱 상단을 두 번 탭해 화면 잠그기 |
 
+Mac 연동을 사용할 때만 연결된 Mac의 상태를 수신합니다. 로컬 서비스 검색 중에는 Wi-Fi 멀티캐스트를 사용합니다. Mac의 앱 이름과 재생 정보 공유는 별도 선택 사항입니다.
+
 자동 분석은 파일 내용이나 앱 사용 기록을 외부로 보내지 않습니다. **네트워크 → 3 MB 테스트 시작**을 누르면 인터넷을 사용합니다. 이때 Cloudflare에 IP 주소가 전달되며 데이터 요금이 발생할 수 있습니다.
 
 [기록 보관 기간과 권한별 동작 보기 →](docs/guide.md#데이터와-권한)
@@ -247,7 +284,11 @@ APK는 `app/build/outputs/apk/personal/app-personal.apk`에 생성됩니다. Win
 | v2.7.0 | 액자에 재즈·피아노·자연 소리·빗소리와 사용자가 고른 음악을 더했습니다. |
 | v3.0.0 | 갤러리에서 독립해 백그라운드에서도 재생되는 뮤직 플레이어를 만들었습니다. |
 | v3.1.0 | 앨범 표지가 화면 전체로 이어지는 플레이어와 다섯 가지 감상 스타일을 추가했습니다. |
-| **v3.1.1** | 기본 사진 7장과 내장 음악 커버 4장을 담고, 사진의 색을 살리도록 전체 화면 배경을 조정했습니다. |
+| v3.1.1 | 기본 사진 7장과 내장 음악 커버 4장을 담고, 사진의 색을 살리도록 전체 화면 배경을 조정했습니다. |
+| **v5.0.1** | Claude 컨텍스트 토큰 표시, Grok 재시도, 한도 경고와 연결 복구를 개선했습니다. [P1~P3 결과](dev-plan/implement_20261216_073033.md) |
+| **v5.0.0** | AI 사용량과 초기화 알림, 전체 화면, Mac 카드 편집을 추가했습니다. |
+| **v4.3.0** | Mac 전체 화면, CPU·RAM 링과 송수신 그래프, 작업별 버튼 배치, 등록 Mac 재탐색과 절전 기능을 추가했습니다. |
+| **v4.0.0** | Mac Companion으로 Mac 상태를 보고, 허용한 동작을 실행하고, 연결에 맞춰 화면을 전환할 수 있습니다. |
 
 ## 개발과 검증
 
@@ -256,14 +297,15 @@ APK는 `app/build/outputs/apk/personal/app-personal.apk`에 생성됩니다. Win
 ./gradlew :app:lintDebug
 ```
 
-| v3.1.1 · 버전 코드 17 | 검증 결과 |
+| v5.0.1 · 버전 코드 21 | 검증 결과 |
 | --- | --- |
-| JVM 단위 테스트 | **176개 통과** · 실패 및 건너뜀 없음 |
+| JVM 단위 테스트 | **192개 통과** · 실패 및 건너뜀 없음 |
 | 개인용 APK | 빌드 성공 · 필수 린트 검사 통과 |
-| Debug Lint | **오류 30개 · 경고 46개**. 오류는 모두 Media3 API 사용에 필요한 옵트인 표시와 관련됩니다. |
-| IM-H842 · Android 14 | 업데이트 설치, 기본 사진 개별·전체 추가, 시계·분할 재생, 내장 커버 4종과 Premium·Vinyl 전환 확인 |
+| Debug Lint | **오류 0개 · 경고 47개**. 로컬 인증서 검증 구현 관련 경고 1개가 포함됩니다. |
+| Mac Agent · Apple Silicon | Swift 통신·서명·측정 테스트와 로컬 서명 빌드 통과. 외부 배포용 공증 미실시 |
+| IM-H842 · Android 14 | 5.0.0에서 Codex 한도와 Grok 세션 토큰 수신, AI 공유 해제·복구, 카드 편집 확인. 양쪽 4.3.0으로 Wi-Fi 재연결, GPU·디스크 I/O·앱 순위, 음량·음소거, 음악 정보와 일시정지, 권한 해제 확인. 사진 배경·세로 130%는 이전 Agent와 확인 |
 
-장시간 전력 소모와 발열, 블루투스 장치별 동작, 구형 Android에서의 전체 화면 재생은 추가 검증이 필요합니다. [측정 기준과 한계](docs/guide.md#측정-기준)를 참고하세요.
+5.0.0에서 8시간 동안 수집한 479개 표본 모두 TCP 연결이 확인됐습니다. 표본 사이의 단절이나 매초 수신 여부는 판정할 수 없습니다. 전력 소모와 발열, 블루투스 장치별 동작, 구형 Android에서의 전체 화면 재생은 추가 검증이 필요합니다. [측정 기준과 한계](docs/guide.md#측정-기준)를 참고하세요.
 
 <details>
 <summary><strong>v2.5.0 검증 기록</strong></summary>

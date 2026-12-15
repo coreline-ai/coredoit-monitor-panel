@@ -9,6 +9,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import java.nio.ByteBuffer
 import kotlin.math.*
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class MusicRender(ctx:Context,val dsp:MusicAudio):DefaultRenderersFactory(ctx){
     override fun buildAudioSink(context:Context,enableFloatOutput:Boolean,enableAudioTrackPlaybackParams:Boolean)=
         DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(dsp)).build()
@@ -29,6 +30,7 @@ internal fun spectrum(samples:FloatArray,rate:Int)=FloatArray(32){ bin ->
 }
 
 internal data class Signal(val left:Float=0f,val right:Float=0f,val bins:FloatArray=FloatArray(32))
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class MusicAudio:BaseAudioProcessor(){
     @Volatile var tone=Tone(List(10){0},0,0,false)
     private var filters:Filters?=null

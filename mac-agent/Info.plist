@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.coredoit.panel.agent</string>
+<key>CFBundleName</key><string>Coredoit Mac Agent</string>
+<key>CFBundleExecutable</key><string>PanelAgent</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>21</string>
+<key>CFBundleShortVersionString</key><string>5.0.1</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSUIElement</key><true/>
+<key>NSLocalNetworkUsageDescription</key><string>같은 네트워크의 태블릿에 Mac 상태를 공유합니다.</string>
+<key>NSBonjourServices</key><array><string>_coredoit._tcp</string></array>
+<key>NSAppleEventsUsageDescription</key><string>승인한 태블릿에서 Music 또는 Keynote를 제어합니다.</string>
+<key>LSMultipleInstancesProhibited</key><true/>
+</dict></plist>

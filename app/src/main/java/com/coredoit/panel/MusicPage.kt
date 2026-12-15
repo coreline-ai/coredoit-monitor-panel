@@ -58,6 +58,8 @@ import kotlinx.coroutines.*
             Choice("전체 화면",icon=Icons.Rounded.Fullscreen,click=expand)
             Choice("음향 설정",on=tab==2){tab=2}
             Choice("통계",on=tab==3){tab=3}
+            val companion=LocalMac.current
+            if(companion.live) Choice("Mac 제어"){companion.openMusic=true;s.goto(Page.Mac)}
             if(tab==0) {
                 listOf("Hi-Fi","LP","스펙트럼","미니멀","갤러리").forEachIndexed { i,name->
                     Choice(name,on=a.number("art")==i){a.set("art",i)}

@@ -147,6 +147,7 @@ import androidx.core.content.ContextCompat
     val r=o.rules
     fun save(v:Rules)=s.change(o.copy(rules=v))
     ScrollBody {
+        MacOptions(LocalMac.current)
         Section("시작 화면",Icons.Rounded.Widgets){
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 startModes.forEach {mode->Choice(mode.title,on=startPage(r)==mode,icon=mode.icon) {save(r.copy(start=mode.name))} }

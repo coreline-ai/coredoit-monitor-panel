@@ -8,6 +8,7 @@ import kotlinx.coroutines.*
 import kotlin.math.*
 
 // The main player owns audio focus and media controls throughout the overlap.
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class MusicTransitions(private val d:MusicDeck) {
     private val p get()=d.player
     private var overlap:Job?=null

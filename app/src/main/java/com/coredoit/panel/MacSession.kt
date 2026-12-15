@@ -1,0 +1,354 @@
+package com.coredoit.panel
+
+import android.app.Application
+import android.graphics.*
+import android.os.SystemClock
+import android.util.Base64
+import androidx.compose.runtime.*
+import androidx.core.content.edit
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.*
+import okhttp3.*
+import org.json.JSONObject
+
+internal val LocalMac=staticCompositionLocalOf<MacSession> { error("MacSession") }
+
+internal class MacSession(app:Application):AndroidViewModel(app) {
+    private val prefs=app.getSharedPreferences("mac-link",0)
+    val settings=Album(prefs,"mac")
+    var readings by mutableStateOf(emptyList<AiReading>())
+        private set
+    private var usageLog=AiLog()
+    val aiSeries get()=usageLog.series
+    var aiNotice by mutableStateOf("")
+    var aiFocus by mutableStateOf(false)
+    var focus by mutableStateOf(false)
+    var latency by mutableStateOf<Long?>(null)
+    var interval by mutableIntStateOf(1)
+        private set
+    fun refreshRate(seconds:Int){
+        if(interval==seconds || seconds !in setOf(1,3,5)) return
+        interval=seconds
+        if(sample!=null) probe(SystemClock.elapsedRealtime())
+    }
+    var buttons by mutableStateOf(emptyMap<String,Bitmap>())
+    var adaptive by mutableStateOf(false)
+        private set
+    var lastIssue by mutableStateOf("")
+        private set
+    private var probeAt=0L
+    var traffic by mutableStateOf(emptyList<Triple<Long,Double?,Double?>>())
+    var openMusic by mutableStateOf(false)
+    private val pin get()=prefs.getString("pin","").orEmpty()
+    var host by mutableStateOf(prefs.getString("host","127.0.0.1").orEmpty())
+    var paired by mutableStateOf(pin.isNotEmpty())
+        private set
+    var active by mutableStateOf(false)
+        private set
+    var message by mutableStateOf("연결 안 됨")
+    var code by mutableStateOf("")
+    var approved by mutableStateOf(false)
+    var sample by mutableStateOf<JSONObject?>(null)
+        private set
+    var icons by mutableStateOf(emptyMap<String,Bitmap>())
+    var previous by mutableStateOf(emptyMap<Pair<String,String>,Int>())
+    var art by mutableStateOf<Bitmap?>(null)
+    var history by mutableStateOf(emptyList<Pair<Long,Double?>>())
+    var stale by mutableStateOf(false)
+    var sleeping by mutableStateOf(false)
+    var seconds by mutableIntStateOf(0)
+    var alert by mutableStateOf("")
+    var feedback by mutableStateOf("")
+    var busy by mutableStateOf(false)
+    val live get()=sample!=null && !stale && !sleeping
+    private var socket:WebSocket?=null
+    private var loop:Job?=null
+    private var retry=0
+    private var candidate=""
+    private var ready=""
+    private var proofNonce=""
+    private var window=MacWindow("")
+    private var commandId=0L
+    private var last=0L
+    private var opened=0L
+    private var armed=false
+    private var suspendedByUser=false
+    private var alerts=MacAlerts()
+    private var previousTrack=""
+    private var timeout:Job?=null
+
+    fun resume() {
+        if (paired && (armed || !suspendedByUser && settings.flag("reconnect")) && !active) connect()
+    }
+    fun pause() {
+        val restore=paired && active
+        disconnect()
+        armed=restore
+    }
+    private fun clearData() {
+        sample=null
+        readings=emptyList()
+        usageLog=AiLog()
+        aiNotice=""
+        latency=null
+        traffic=emptyList()
+        last=0L
+        history=emptyList()
+        art=null
+        icons=emptyMap()
+        previous=emptyMap()
+        buttons=emptyMap()
+        previousTrack=""
+        stale=false
+        seconds=0
+        alerts=MacAlerts()
+        alert=""
+        timeout?.cancel()
+        busy=false
+        feedback=""
+    }
+    fun detach() {suspendedByUser=true;disconnect()}
+    private fun disconnect() {
+        focus=false
+        active=false
+        armed=false
+        sleeping=false
+        loop?.cancel()
+        socket?.cancel()
+        socket=null
+        code=""
+        approved=false
+        clearData()
+        message="연결 안 됨"
+    }
+    fun forget() {
+        disconnect()
+        prefs.edit { remove("pin");remove("host") }
+        settings.set("reconnect",false)
+        paired=false
+        lastIssue=""
+        runCatching { eraseMacKey() }
+        host="127.0.0.1"
+    }
+    override fun onCleared() {disconnect()}
+
+    private suspend fun rediscover() {
+        val manager=getApplication<Application>().getSystemService(android.net.nsd.NsdManager::class.java) ?: return
+        val result=CompletableDeferred<String>()
+        val search=MacDiscovery(manager,pin.take(12)) { if(macCandidate(it,host)) result.complete(it) }
+        val lock=runCatching {
+            getApplication<Application>().getSystemService(android.net.wifi.WifiManager::class.java)
+                ?.createMulticastLock("coredoit-rediscovery")?.apply{acquire()}
+        }.getOrNull()
+        message="등록한 Mac 주소 검색 중"
+        try {
+            search.start()
+            withTimeoutOrNull(3500){result.await()}?.let {host=it}
+        } finally {search.stop();runCatching{lock?.release()}}
+    }
+    private fun probe(now:Long) {
+        if (!adaptive || ready.isEmpty()) return
+        probeAt=now
+        socket?.send(JSONObject().put("type","probe").put("v",1).put("session",ready)
+            .put("token",now).put("interval",interval).toString())
+    }
+    fun connect(invite:MacInvite?=null) {
+        if (invite!=null && paired && invite.pin!=pin) {message="등록한 Mac과 다릅니다";return}
+        if (invite!=null) host=invite.address
+        if (!macAddress(host)) {message="같은 네트워크의 IPv4 주소를 입력하세요";return}
+        disconnect()
+        suspendedByUser=false
+        active=true
+        retry=0
+        loop=viewModelScope.launch {
+            while (isActive && active) {
+                runCatching {attempt(invite)}.onFailure {failed("Mac 연결 준비 실패")}
+                while (isActive && socket!=null) {
+                    delay(1000)
+                    val now=SystemClock.elapsedRealtime()
+                    if (sleeping && socket!=null && sample==null && opened+12000L<now) {
+                        failed("Mac 깨어나기 대기 중")
+                    } else if (sample!=null) {
+                        seconds=((now-last)/1000).toInt()
+                        if (now-probeAt>=15000) probe(now)
+                        stale=now-last>=macStaleMs(adaptive,interval)
+                        if (seconds>=(if(adaptive) interval else 1)+9) failed("응답 없음")
+                    } else if (now-opened > if (paired) 12000L else 120000L) failed("연결 시간 초과")
+                }
+                val policy=if(paired && active)
+                    macRetry(++retry,host=="127.0.0.1",sleeping,settings.flag("reconnect")) else null
+                if(policy==null){
+                    active=false
+                    break
+                }
+                message=lastIssue+" · "+(policy.waitMs/1000)+"초 후 재시도"
+                delay(policy.waitMs)
+                if(policy.search) rediscover()
+            }
+        }
+    }
+    private fun failed(reason:String) {
+        socket?.cancel()
+        socket=null
+        clearData()
+        code=""
+        approved=false
+        message=reason
+        lastIssue=reason
+    }
+    private fun attempt(invite:MacInvite?) {
+        adaptive=false
+        candidate=""
+        proofNonce=""
+        ready=""
+        opened=SystemClock.elapsedRealtime()
+        message=if (retry==0) "Mac 연결 중" else "재연결 중 · $retry · 공유 상태 확인"
+        socket=macSocket(host,invite?.pin ?: pin) { verifiedPin -> object:WebSocketListener(){
+            fun dispatch(s:WebSocket,block:()->Unit) {
+                viewModelScope.launch {
+                    if (s===socket) runCatching(block).onFailure {failed("응답을 읽을 수 없습니다 · "+it.javaClass.simpleName)}
+                }
+            }
+            override fun onOpen(webSocket:WebSocket,response:Response) = dispatch(webSocket) {
+                candidate=verifiedPin().also{check(it.length==64)}
+            }
+            override fun onClosing(webSocket:WebSocket,code:Int,reason:String)=dispatch(webSocket){failed("Mac에서 연결 종료")}
+            override fun onFailure(webSocket:WebSocket,t:Throwable,response:Response?)=dispatch(webSocket){
+                if(t is javax.net.ssl.SSLException) {
+                    active=false
+                    sleeping=false
+                    failed("Mac 인증서 확인 실패 · 등록 기기를 확인하세요")
+                } else failed(when {
+                    host=="127.0.0.1" -> "USB 케이블과 usb.sh 연결을 확인하세요"
+                    t is java.net.SocketTimeoutException -> "시간 초과 · 같은 네트워크와 방화벽을 확인하세요"
+                    t is java.net.ConnectException -> "Mac 주소와 공유 시작 상태를 확인하세요"
+                    else -> "Agent 공유와 초대 상태를 확인하세요"
+                })
+            }
+            override fun onMessage(webSocket:WebSocket,text:String)=dispatch(webSocket){
+                val m=macPacket(text) ?: error("version")
+                when(m.getString("type")) {
+                    "hello" -> {
+                        check(proofNonce.isEmpty() && candidate.isNotEmpty())
+                        val challenge=m.getString("nonce")
+                        check(challenge.length==36)
+                        proofNonce=challenge
+                        val fingerprint=candidate
+                        viewModelScope.launch {
+                            val signed=withContext(Dispatchers.IO){runCatching{signMac(fingerprint,challenge,invite?.ticket.orEmpty())}}
+                            if (socket!==webSocket) return@launch
+                            val (packet,compare)=signed.getOrElse {failed("기기 키 생성 실패");return@launch}
+                            if (!paired) code=compare
+                            webSocket.send(packet)
+                            message=if(paired) "기기 확인 중" else "Mac과 아래 코드가 같은지 확인하세요"
+                        }
+                    }
+                    "pending" -> Unit
+                    "ready" -> {
+                        check(ready.isEmpty() && proofNonce.isNotEmpty() && proofNonce==m.getString("session"))
+                        adaptive=m.optBoolean("adaptive")
+                        ready=proofNonce
+                        window=MacWindow(ready)
+                        if (paired || approved) finish()
+                    }
+                    "echo" -> if(adaptive && m.optString("session")==ready && m.optLong("token")==probeAt)
+                        latency=SystemClock.elapsedRealtime()-probeAt
+                    "sample" -> if (paired && ready.isNotEmpty() && window.accept(m)) update(m)
+                    "sleep" -> if (paired && ready.isNotEmpty() && m.optString("session",ready)==ready) {sleeping=true;opened=SystemClock.elapsedRealtime();clearData();message="Mac 잠자기"}
+                    "result" -> if (busy && m.optLong("id")==commandId) {
+                        busy=false
+                        timeout?.cancel()
+                        feedback=if(m.optBoolean("ok")) "요청 처리됨" else "Mac 권한 또는 대상 앱 확인 필요"
+                    }
+                }
+            }
+        }}
+    }
+    fun confirm() {
+        if (code.isEmpty()) return
+        approved=true
+        message="Mac에서 읽기 전용 승인을 눌러 주세요"
+        if (ready.isNotEmpty()) finish()
+    }
+    private fun finish() {
+        prefs.edit { putString("pin",candidate);putString("host",host) }
+        paired=true
+        code=""
+        probe(SystemClock.elapsedRealtime())
+        message="승인됨 · 첫 데이터 대기 중"
+    }
+    private fun update(m:JSONObject) {
+        val now=SystemClock.elapsedRealtime()
+        if (last>0 && now-last>=macStaleMs(adaptive,interval)) {history=emptyList();traffic=emptyList();alerts=MacAlerts()}
+        last=now
+        seconds=0
+        retry=0
+        sleeping=false
+        stale=false
+        if(!m.has("apps")){
+            previous=emptyMap()
+            icons=emptyMap()
+        } else if(m.has("icons")){
+            previous=sample?.let{old->listOf("apps","appCPU").flatMap{key->
+                macRanks(old,key).map{row-> (key to row.name) to row.value}
+            }.toMap()}.orEmpty()
+            icons=decodeIcons(m.optJSONObject("icons"))
+        }
+        sample=m
+        message="연결됨"
+        val title=m.optString("title")+"|"+m.optString("artist")
+        if(m.has("buttons")) buttons=decodeIcons(m.optJSONObject("buttons"))
+        if(buttons.isNotEmpty()){
+            val actions=m.optJSONArray("actions")
+            buttons=buttons.filterKeys {id->actions!=null && (0 until actions.length()).any{actions.optJSONObject(it)?.optString("id")==id}}
+        }
+        if (title!=previousTrack) { art=null;previousTrack=title }
+        if (m.has("title") && m.has("art")) {
+            val source=socket
+            viewModelScope.launch {
+                val bmp=withContext(Dispatchers.Default){runCatching{
+                    val bytes=Base64.decode(m.getString("art"),Base64.DEFAULT)
+                    val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+                    BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
+                    if (bounds.outWidth in 1..320 && bounds.outHeight in 1..320)
+                        BitmapFactory.decodeByteArray(bytes,0,bytes.size) else null
+                }.getOrNull()}
+                if (previousTrack==title && socket===source) art=bmp
+            }
+        }
+        fun rate(key:String)=m.optLong(key,-1).takeIf{it>=0}?.toDouble()
+        traffic=(traffic+Triple(now,rate("down"),rate("up"))).filter{now-it.first<=60000}.takeLast(61)
+        history=(history+(now to m.optInt("cpu",-1).takeIf{it in 0..100}?.toDouble()))
+            .filter{now-it.first<=60000}.takeLast(61)
+        val stamp=m.optLong("time")/1000
+        val raw=m.optJSONObject("ai")
+        readings=withLastReading(aiReadings(raw,stamp),readings,raw,stamp)
+        aiNotice=usageLog.next(readings,stamp,settings.flag("aiAlerts"))
+        val hardwareAlert=alerts.next(now,m,settings.flag("alerts"))
+        alert=aiNotice.ifBlank { hardwareAlert }
+    }
+    private fun decodeIcons(obj:JSONObject?):Map<String,Bitmap> = buildMap {
+        obj?.keys()?.asSequence()?.take(10)?.forEach { name->
+            runCatching {
+                val image=obj.optString(name)
+                require(image.length<7200)
+                val bytes=Base64.decode(image,Base64.DEFAULT)
+                val options=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                BitmapFactory.decodeByteArray(bytes,0,bytes.size,options)
+                if(options.outWidth in 1..48 && options.outHeight in 1..48)
+                    BitmapFactory.decodeByteArray(bytes,0,bytes.size)?.let{put(name,it)}
+            }
+        }
+    }
+    fun send(action:String,value:Int?=null,confirmed:Boolean=false) {
+        if (!live || busy || SystemClock.elapsedRealtime()-last>=macStaleMs(adaptive,interval)) return
+        val packet=JSONObject().put("v",1).put("type","command").put("session",ready)
+            .put("id",++commandId).put("action",action).put("value",value).put("confirmed",confirmed)
+        if(socket?.send(packet.toString())==true) {
+            busy=true
+            feedback="처리 중"
+            timeout=viewModelScope.launch {delay(4000);busy=false;feedback="응답 지연 · 현재 상태를 확인하세요"}
+        }
+    }
+}

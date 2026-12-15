@@ -17,6 +17,7 @@ internal object MusicHub {
     var current by mutableStateOf<MusicDeck?>(null)
     fun get(ctx:Context)=current ?: MusicDeck(ctx.applicationContext).also { current=it }
 }
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class MusicDeck(val ctx:Context):Player.Listener {
     var session:androidx.media3.session.MediaSession?=null
     val settings=Album(ctx.getSharedPreferences("player",0),"music")

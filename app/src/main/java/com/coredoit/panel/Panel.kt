@@ -45,6 +45,7 @@ enum class Page(val title:String,val icon:ImageVector) {
     Insights("분석",Icons.Rounded.Insights),
     Prefs("설정",Icons.Rounded.Settings),
     Desk("탁상시계",Icons.Rounded.Schedule),
+    Mac("Mac",Icons.Rounded.Computer),
     Music("뮤직 플레이어",Icons.Rounded.LibraryMusic),
     Gallery("갤러리",Icons.Rounded.PhotoLibrary),
     Night("야간 시계",Icons.Rounded.DarkMode),
@@ -65,6 +66,15 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun Panel(model:PanelModel){
     val activity=LocalContext.current as MainActivity
+    val mac=remember(activity){androidx.lifecycle.ViewModelProvider(activity)[MacSession::class.java]}
+    DisposableEffect(activity) {
+        val observer=object:androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onStart(owner:androidx.lifecycle.LifecycleOwner){mac.resume()}
+            override fun onStop(owner:androidx.lifecycle.LifecycleOwner){if(!activity.isChangingConfigurations) mac.pause()}
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose{activity.lifecycle.removeObserver(observer)}
+    }
     val options=model.options.collectAsStateWithLifecycle().value ?: return
     val live by model.live.collectAsStateWithLifecycle()
     val records by model.history.collectAsStateWithLifecycle()
@@ -86,7 +96,12 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
     var storageFirst by rememberSaveable { mutableStateOf(false) }
     var setupOrigin by rememberSaveable { mutableStateOf(startPage(rules)) }
     var nightReturn by rememberSaveable { mutableStateOf(false) }
+    var macState by remember { mutableStateOf(MacRoute()) }
+    var macOnline by remember { mutableStateOf(mac.live) }
     fun navigate(target:Page) {
+        mac.focus=false
+        macState=MacRoute()
+        macOnline=mac.live
         nightReturn=false
         if(page==Page.Setup && target!=Page.Setup) model.finishSetup()
         if(target==Page.Setup && page!=Page.Setup) setupOrigin=page
@@ -125,18 +140,32 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
     LaunchedEffect(activity.homeEvent.intValue){
         if(activity.homeEvent.intValue>0 && activity.homeEvent.intValue!=observedHome) {
             nightReturn=false
-            page=Page.Launcher
+            navigate(Page.Launcher)
             showModes=false
             editing=false
         }
         observedHome=activity.homeEvent.intValue
     }
-    LaunchedEffect(live.now.uptime,rules.chargeView){
+    LaunchedEffect(live.now.uptime,rules.chargeView,mac.live,mac.sleeping){
         if(live.now.uptime>0L){
             val power=live.now.plugged
             val idle=rules.idleMinutes>0 && live.now.uptime-activity.lastTouch>=rules.idleMinutes*MINUTE &&
                 page in listOf(Page.Dash,Page.Device,Page.Net,Page.Power,Page.Launcher)
-            if(!editing && !showModes) {
+            val now=android.os.SystemClock.elapsedRealtime()
+            mac.refreshRate(macInterval(mac.settings.flag("eco"),rules.copy(night=true).darkAt(hour),now-activity.lastTouch))
+            val protected=rules.galleryLow && !power && (live.now.level ?: 100)<=15 ||
+                rules.galleryNight && rules.copy(night=true).darkAt(hour)
+            val enabled=mac.settings.flag("auto")
+            val hasAlbum=album.list(album.source).isNotEmpty()
+            val next=macRoute(macState,page,now,mac.live,mac.live && !macOnline,mac.sleeping,
+                editing || showModes || editingAlbum && page==Page.Gallery || protected || !enabled,
+                enabled,mac.settings.flag("sleep"),mac.settings.flag("restore"),
+                hasAlbum && mac.settings.flag("idle") && now-activity.lastTouch>=300000,
+                hasAlbum && mac.settings.flag("musicView") && mac.sample?.has("title")==true)
+            macOnline=mac.live
+            macState=if(next.origin==null) MacRoute() else next
+            if(next.target!=null) page=next.target
+            else if(!editing && !showModes) {
                 val gallery=galleryDestination(rules,page,previousPower,power,live.now.level,hour,
                     idle,page==Page.Gallery && album.running,nightReturn)
                 if(gallery!=null) {
@@ -174,13 +203,16 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
     val compact=LocalConfiguration.current.screenWidthDp < 740
     val chips=if(!editing && (page==Page.Dash || page==Page.Device)) readZones() else null
     MaterialTheme(colorScheme=scheme) {
-        CompositionLocalProvider(LocalStyle provides style,LocalZones provides chips, LocalCompact provides compact,
+        CompositionLocalProvider(LocalMac provides mac, LocalStyle provides style,LocalZones provides chips, LocalCompact provides compact,
             LocalBars provides options.layout.bars,LocalDensity provides custom) {
             if(showModes) ModeChooser(page,{ showModes=false }){ navigate(it);showModes=false }
             // Reserve the bars even during transient swipes. Union prevents counting the
             // same bottom area twice when both the IME and navigation bar are visible.
             val safe = WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility)
-            if(page==Page.Music && fullMusic) {
+            val macSample=mac.sample
+            if(page==Page.Mac && mac.focus && macSample!=null){
+                MacFocus(state,mac,macSample)
+            } else if(page==Page.Music && fullMusic) {
                 FullPlayer(state,MusicHub.get(activity)){fullMusic=false}
             } else if(page==Page.Gallery) key(profile) {
                 Gallery(state,album,book,editingAlbum,{editingAlbum=it}) { id ->
@@ -201,6 +233,7 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
                                 !(page==Page.Dash && options.layout.boards[current].tiles.any {it.type==Tile.Music})) MiniMusic(state)
                             if(page==Page.Dash || page==Page.Auto) ResumeHint(state,page)
                             val warning=when {
+                                mac.alert.isNotEmpty()->mac.alert
                                 sensorFailures>0 -> "센서 응답 지연 · 마지막 값을 유지하고 있습니다. 자동 재시도 중 (${sensorFailures}회)"
                                 live.loggingFailed->"기기에 기록을 저장할 수 없습니다. 여유 공간을 확인하세요."
                                 options.alerts -> rules.alertsFor(live.now.level,live.now.plugged,live.now.temp)
@@ -220,6 +253,7 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
                                         Page.Setup->InitialSetup(state)
                                         Page.Diagnostics->DeveloperDiagnostics(state)
                                         Page.Desk,Page.Night->DeskClock(state,page==Page.Night)
+                                        Page.Mac->MacPage(state)
                                         Page.Music->MusicPage(state){fullMusic=true}
                                         Page.Gallery->Unit
                                         Page.Car->CarView(state)

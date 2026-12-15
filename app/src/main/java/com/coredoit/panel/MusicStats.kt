@@ -57,6 +57,7 @@ internal class Listening(val deck:MusicDeck) {
     }
 }
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable internal fun MusicStats(d:MusicDeck,s:BoardState,m:Modifier){
     val stats=d.listening
     val days=(0..6).map{stats.daily(it)}
