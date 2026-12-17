@@ -9,7 +9,7 @@ if pgrep -f -x "$PWD/$app/Contents/MacOS/PanelAgent( --settings)?" >/dev/null; t
 fi
 mkdir -p "$app/Contents/MacOS" build/swift-cache
 mkdir -p "$app/Contents/Resources"
-cp mac-agent/usage.py "$app/Contents/Resources/"
+cp mac-agent/usb.sh mac-agent/usage.py "$app/Contents/Resources/"
 cp mac-agent/Info.plist "$app/Contents/"
 swiftc -module-cache-path build/swift-cache -target "$(uname -m)-apple-macos13.0" -O mac-agent/Sources/*.swift -o "$app/Contents/MacOS/PanelAgent"
 if [[ -n "${DEVELOPER_ID_APPLICATION:-}" ]]; then

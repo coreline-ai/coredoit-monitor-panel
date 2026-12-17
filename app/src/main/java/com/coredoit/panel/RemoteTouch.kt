@@ -23,10 +23,24 @@ import androidx.compose.ui.semantics.contentDescription
 import kotlinx.coroutines.*
 import kotlin.math.*
 
+internal fun pinchKey(spread:Float,slop:Float):String?=when {
+    spread>slop*3 -> "="
+    spread< -slop*3 -> "-"
+    else -> null
+}
+
+internal fun spaceKey(fingers:Int,delta:Offset,slop:Float):String?=when {
+    fingers!=3 || delta.getDistance()<=slop*5 -> null
+    abs(delta.x)>abs(delta.y) -> if(delta.x>0)"Left" else "Right"
+    else -> if(delta.y<0)"Up" else "Down"
+}
+
 @Composable internal fun TouchArea(link:MacSession,modifier:Modifier){
-    val input=link.remote
-    val prefs=link.settings
-    val active=input.canPoint && link.live
+    TouchSurface(link.remote,link.settings,link.live,padPulse(link),modifier)
+}
+
+@Composable internal fun TouchSurface(input:RemoteStream,prefs:Album,live:Boolean,feedback:()->Unit,modifier:Modifier){
+    val active=input.canPoint && live
     val shape=RoundedCornerShape(22.dp)
     val accent=if(active)tint(mint) else p.muted
     val edge=p.line
@@ -38,7 +52,6 @@ import kotlin.math.*
     val tap=prefs.flag("tapClick",true)
     val gestures=prefs.flag("extraGestures")
     val left=prefs.flag("leftHand")
-    val feedback=padPulse(link)
     val scope=rememberCoroutineScope()
     var pending by remember{mutableStateOf<Job?>(null)}
     var contacts by remember{mutableStateOf(emptyList<Offset>())}
@@ -73,6 +86,8 @@ import kotlin.math.*
                             val changes=event.changes
                             if(changes.any{it.isConsumed}){canceled=true;break}
                             val fingers=changes.count{it.pressed}
+                            // A one-finger lead-in must not count towards a three-finger swipe.
+                            if(fingers>maxFingers)delta=Offset.Zero
                             maxFingers=max(maxFingers,fingers)
                             val d=event.calculatePan()
                             if(fingers==maxFingers && fingers>0){
@@ -80,8 +95,8 @@ import kotlin.math.*
                                 delta+=d
                                 if(fingers==2 && gestures && input.keyboard){
                                     pinch+=event.calculateCentroidSize()-event.calculateCentroidSize(false)
-                                    if(abs(pinch)>slop*3){
-                                        input.key(if(pinch>0)"=" else "-",1)
+                                    pinchKey(pinch,slop)?.let{code->
+                                        input.key(code,1)
                                         pinch=0f;zoomed=true;moved=true
                                     }
                                 }
@@ -105,8 +120,8 @@ import kotlin.math.*
                         when {
                             canceled -> input.release()
                             input.dragging && (!held || !moved) -> input.drag(false)
-                            moved && maxFingers==3 && gestures && input.keyboard && delta.getDistance()>slop*5 ->
-                                input.key(if(abs(delta.x)>abs(delta.y)){if(delta.x>0)"Left" else "Right"}else if(delta.y<0)"Up" else "Down",4)
+                            moved && !zoomed && gestures && input.keyboard ->
+                                spaceKey(maxFingers,delta,slop)?.let{input.key(it,4)}
                             !moved && tap && maxFingers==2 -> {feedback();input.click(1)}
                             !moved && tap && maxFingers==1 -> {
                                 feedback()
@@ -137,7 +152,7 @@ import kotlin.math.*
                     else->Icons.Rounded.TouchApp
                 },hotspot,32)
                 Txt(when {
-                    !active->input.reason(false,link.live)
+                    !active->input.reason(false,live)
                     input.dragging->"드래그 중 · 탭하여 놓기"
                     else->if(precise)"정밀 이동" else "한 손가락으로 이동"
                 },17,p.ink,weight=FontWeight.SemiBold,lines=4)

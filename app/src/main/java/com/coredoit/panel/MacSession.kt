@@ -124,6 +124,10 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
         busy=false
         feedback=""
     }
+    fun connectUsb(){
+        host="127.0.0.1"
+        connect()
+    }
     fun detach() {suspendedByUser=true;disconnect()}
     private fun disconnect() {
         focus=false
@@ -180,6 +184,7 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
         if (!macAddress(host)) {message="같은 네트워크의 IPv4 주소를 입력하세요";return}
         disconnect()
         suspendedByUser=false
+        lastIssue=""
         active=true
         retry=0
         loop=viewModelScope.launch {
@@ -203,7 +208,9 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
                     active=false
                     break
                 }
-                message=lastIssue+" · "+(policy.waitMs/1000)+"초 후 재시도"
+                message=if(host=="127.0.0.1" && !sleeping)
+                    "USB 연결 대기 중 · 케이블을 연결하면 자동으로 다시 시도합니다"
+                    else lastIssue+" · "+(policy.waitMs/1000)+"초 후 재시도"
                 delay(policy.waitMs)
                 if(policy.search) rediscover()
             }
@@ -247,7 +254,7 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
                     failed(if(invalid)"Mac 인증서 확인 실패 · 등록 기기를 확인하세요"
                         else "보안 연결 실패 · Mac 공유 시작 및 키체인 승인 상태를 확인하세요")
                 } else failed(when {
-                    host=="127.0.0.1" -> "USB 케이블과 usb.sh 연결을 확인하세요"
+                    host=="127.0.0.1" -> "Mac 공유와 USB 자동 복구 기기 선택을 확인하세요"
                     t is java.net.SocketTimeoutException -> "시간 초과 · 같은 네트워크와 방화벽을 확인하세요"
                     t is java.net.ConnectException -> "Mac 주소와 공유 시작 상태를 확인하세요"
                     else -> "Agent 공유와 초대 상태를 확인하세요"
@@ -318,6 +325,7 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
         last=now
         seconds=0
         retry=0
+        lastIssue=""
         sleeping=false
         stale=false
         if(!m.has("apps")){

@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>
+    <application>
+        <activity android:name=".MainActivity" tools:node="remove"/>
+        <activity-alias android:name="com.coredoit.panel.HomeEntry" tools:node="remove"/>
+        <receiver android:name=".ScreenLockAdmin" tools:node="remove"/>
+        <activity android:name=".PadQaActivity" android:exported="true" android:label="Coredoit Pad QA"/>
+    </application>
+</manifest>

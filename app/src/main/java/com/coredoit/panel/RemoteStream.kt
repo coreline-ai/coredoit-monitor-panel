@@ -5,6 +5,9 @@ import androidx.compose.runtime.*
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
+internal fun suggestWired(usb:Boolean,median:Long?,p95:Long?)=
+    !usb && ((median ?: 0L)>50L || (p95 ?: 0L)>100L)
+
 internal class RemoteStream(
     private val clock:()->Long={SystemClock.elapsedRealtime()},
     private val deliver:(JSONObject)->Boolean
@@ -127,12 +130,14 @@ internal class RemoteStream(
                 val p95=times.getOrNull((times.size*95+99)/100-1)
                 report="왕복 ${times.size}/100 · 중앙 ${median ?: "-"} ms · p95 ${p95 ?: "-"} ms"
                 lastAckMs=median ?: 0L
-                if(lastAckMs>80)report+=" · USB 권장"
+                if(suggestWired(diagnostics.snapshot().usb,median,p95))report+=" · USB 권장"
                 measuring=false
             }
             return
         }
-        lastAckMs=elapsed
+        // A burst of acknowledgements after a stall should not immediately
+        // reopen the full motion window. Recover as subsequent RTTs improve.
+        lastAckMs=if(clock()-latencyAt>5000)elapsed else maxOf(elapsed,lastAckMs*3/4)
         latencyAt=clock()
         latency=elapsed
         if(packet.optBoolean("ok"))issue=""

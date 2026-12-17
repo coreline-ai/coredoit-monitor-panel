@@ -104,7 +104,13 @@ class MacTest {
 
     @Test fun reconnectPolicies(){
         assertFalse(macRetry(1,true,false,true)!!.search)
-        assertEquals(8000L,macRetry(15,true,false,true)!!.waitMs)
+        assertEquals(4000L,macRetry(15,true,false,true)!!.waitMs)
+        for(n in 1..120){
+            val policy=requireNotNull(macRetry(n,true,false,false))
+            assertFalse(policy.search)
+            assertTrue(policy.waitMs in 1000L..4000L)
+        }
+        assertEquals(MacRetry(15000L,false),macRetry(100,true,true,false))
         assertNull(macRetry(6,false,false,false))
         assertEquals(MacRetry(15000L,true),macRetry(7,false,true,false))
         assertTrue(macRetry(1,false,false,false)!!.search)

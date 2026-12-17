@@ -6,6 +6,7 @@ version="$(plutil -extract CFBundleShortVersionString raw mac-agent/Info.plist)"
 app="build/v$version/Coredoit Mac Agent.app"
 codesign --verify --strict "$app"
 cmp mac-agent/Info.plist "$app/Contents/Info.plist"
+cmp mac-agent/usb.sh "$app/Contents/Resources/usb.sh"
 cmp mac-agent/usage.py "$app/Contents/Resources/usage.py"
 xcrun --find notarytool >/dev/null
 xcrun --find stapler >/dev/null

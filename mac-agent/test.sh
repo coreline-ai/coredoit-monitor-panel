@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+bash mac-agent/Tests/usb_bridge.sh
 /usr/bin/python3 -I mac-agent/Tests/usage_test.py
 mkdir -p build/swift-cache
 sources=()

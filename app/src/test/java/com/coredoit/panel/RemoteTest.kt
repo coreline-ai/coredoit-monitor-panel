@@ -1,5 +1,6 @@
 package com.coredoit.panel
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.TextRange
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -59,6 +60,33 @@ class RemoteTest {
         assertNull(unsentPrefix("한",null,sent))
         assertEquals("",unsentPrefix("값",TextRange(0,1),""))
         assertEquals("갑",unsentPrefix("갑",null,""))
+    }
+    @Test fun multiTouchDirectionsAndDeadZone(){
+        assertNull(pinchKey(30f,10f))
+        assertEquals("=",pinchKey(31f,10f))
+        assertEquals("-",pinchKey(-31f,10f))
+        for(count in listOf(1,2,4))assertNull(spaceKey(count,Offset(100f,0f),10f))
+        assertNull(spaceKey(3,Offset(30f,40f),10f))
+        assertEquals("Up",spaceKey(3,Offset(0f,-60f),10f))
+        assertEquals("Down",spaceKey(3,Offset(0f,60f),10f))
+        assertEquals("Left",spaceKey(3,Offset(60f,0f),10f))
+        assertEquals("Right",spaceKey(3,Offset(-60f,0f),10f))
+    }
+    @Test fun simulatedHourAtFourInputsPerSecond(){
+        enable()
+        repeat(14400){i->
+            val value="값😀"+i
+            assertTrue(remote.text(value))
+            val frame=frames.removeAt(0)
+            assertEquals(i+1,frame.getInt("n"))
+            assertEquals(value,frame.getString("text"))
+            now+=25
+            remote.ack(JSONObject().put("epoch","first").put("n",i+1).put("ok",true))
+            now+=225
+            remote.tick()
+        }
+        assertEquals(3600000L,now)
+        assertTrue(remote.canType && frames.isEmpty())
     }
     @Test fun movementOrder(){
         remote.click(0)
@@ -202,7 +230,32 @@ class RemoteTest {
         assertEquals(7,frames.size)
     }
 
+    @Test fun wifiQualityThresholds(){
+        assertFalse(suggestWired(false,50,100))
+        assertTrue(suggestWired(false,51,100))
+        assertTrue(suggestWired(false,30,101))
+        assertFalse(suggestWired(true,250,600))
+        assertFalse(suggestWired(false,null,null))
+    }
+
+    @Test fun delayedMotionWindowRecoversGradually(){
+        enable()
+        remote.delta("move",1f,1f);remote.tick()
+        now=350
+        remote.ack(frames.last().put("ok",true))
+        remote.delta("move",1f,1f);remote.tick()
+        now+=10
+        remote.ack(frames.last().put("ok",true))
+        repeat(4){remote.delta("move",1f,1f);remote.tick()}
+        assertEquals(3,frames.size)
+        now+=10
+        remote.ack(frames.last().put("ok",true))
+        remote.tick()
+        assertEquals(3,frames.last().getInt("x"))
+    }
+
     @Test fun transportAndProbeStatus(){
+        remote.diagnostics.connected(true,false)
         PanelSocketFactory.createSocket().use { assertTrue(it.tcpNoDelay) }
         enable()
         remote.measure()

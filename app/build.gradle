@@ -12,10 +12,15 @@ android {
         applicationId = 'com.coredoit.panel'
         minSdk = 29
         targetSdk = 36
-        versionCode = 28
-        versionName = '6.2.0'
+        versionCode = 29
+        versionName = '6.2.1'
     }
     buildTypes {
+        padQa {
+            initWith debug
+            applicationIdSuffix = '.padqa'
+            matchingFallbacks = ['debug']
+        }
         // Local, optimized install builds use the same key as the debug build.
         personal {
             initWith release

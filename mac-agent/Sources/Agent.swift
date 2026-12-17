@@ -32,6 +32,7 @@ final class Agent:ObservableObject {
     @Published var paired:String
     private let ephemeral:Bool
     let remote=RemoteInput()
+    let usb=USBBridge()
     private let usage=UsageMeter()
     @Published var grants=Set<String>() {
         didSet { if !grants.contains("ai") {usage.clear()} }
@@ -135,6 +136,7 @@ final class Agent:ObservableObject {
     }
 
     func stop(){
+        usb.reset()
         remote.attach(false)
         generation=UUID()
         timer?.invalidate()
@@ -179,6 +181,7 @@ final class Agent:ObservableObject {
         permit(p)
     }
     func revoke(){
+        if !ephemeral {usb.select("")}
         paired=""
         if !ephemeral {UserDefaults.standard.removeObject(forKey:"resumeSharing")}
         if !ephemeral {UserDefaults.standard.removeObject(forKey:"device")}
@@ -282,6 +285,7 @@ final class Agent:ObservableObject {
     }
 
     private func tick(){
+        if running && awake && !locked && !ephemeral {usb.poll()}
         remote.refresh()
         if !invitation.isEmpty && inviteEnd<=Date() {reject()}
         let uptime=ProcessInfo.processInfo.systemUptime

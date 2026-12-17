@@ -37,12 +37,14 @@ internal val numberRows=listOf(
 )
 
 @Composable internal fun RemoteNumberPad(link:MacSession){
-    val input=link.remote
-    val enabled=input.canType && link.live
-    val pulse=padPulse(link)
+    NumberGrid(link.remote,link.live,padPulse(link))
+}
+
+@Composable internal fun NumberGrid(input:RemoteStream,live:Boolean,pulse:()->Unit){
+    val enabled=input.canType && live
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
         Column(Modifier.widthIn(max=580.dp).fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Txt(if(enabled)"Mac 숫자 입력 · 수식은 현재 앱으로 전송됩니다" else input.reason(true,link.live),14,p.muted,lines=2)
+            Txt(if(enabled)"Mac 숫자 입력 · 수식은 현재 앱으로 전송됩니다" else input.reason(true,live),14,p.muted,lines=2)
             numberRows.forEach{row->
                 Row(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     row.forEach{value->

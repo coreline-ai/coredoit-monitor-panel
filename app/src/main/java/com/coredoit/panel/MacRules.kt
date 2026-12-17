@@ -101,10 +101,11 @@ internal fun macRows(order:List<String>,hidden:List<String>,wide:List<String>):L
 
 internal data class MacRetry(val waitMs:Long,val search:Boolean)
 internal fun macRetry(attempt:Int,usb:Boolean,asleep:Boolean,keep:Boolean):MacRetry? {
-    if(attempt>5 && !asleep && !keep)return null
+    // A USB unplug can outlast the network retry budget. The user can always cancel.
+    if(attempt>5 && !usb && !asleep && !keep)return null
     val wait=when {
         asleep -> 15000L
-        usb -> (1000L shl (attempt-1).coerceIn(0,3))
+        usb -> if(attempt==1)1000L else if(attempt<=4)2000L else 4000L
         else -> (1000L shl (attempt-1).coerceIn(0,5))
     }
     return MacRetry(wait,!usb && attempt%3==1)

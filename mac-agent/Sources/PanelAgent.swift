@@ -160,6 +160,7 @@ struct AgentMenu: View {
                     Text(a.address + " · " + String(Wire.port))
                         .font(.system(.body, design: .monospaced)).textSelection(.enabled)
                 }
+                USBBridgeControls(bridge:a.usb)
                 if a.paired.isEmpty { pairing }
             } else {
                 Picker("연결 방식", selection: $a.lan) {

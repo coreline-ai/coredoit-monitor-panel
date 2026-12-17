@@ -11,6 +11,7 @@ dest="$stage/$name"
 mkdir -p "$dest"
 app="build/v$version/Coredoit Mac Agent.app"
 cmp mac-agent/Info.plist "$app/Contents/Info.plist"
+cmp mac-agent/usb.sh "$app/Contents/Resources/usb.sh"
 cmp mac-agent/usage.py "$app/Contents/Resources/usage.py"
 code="$(plutil -extract CFBundleVersion raw mac-agent/Info.plist)"
 /usr/bin/python3 -I - "$code" "$version" <<'PYCODE'

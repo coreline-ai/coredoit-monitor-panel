@@ -49,7 +49,7 @@ import org.json.JSONObject
                     14,if(link.live)tint(mint) else p.muted,lines=2)
             }
             if(!link.active && sample==null)Choice("입력 미리보기"){link.remoteOpen=true}
-            if(link.active) Choice("연결 해제"){link.detach();tab=0}
+            if(link.active) Choice(if(sample==null)"연결 취소" else "연결 해제"){link.detach();tab=0}
         }
         if(sample==null) {
             MacConnect(link)
@@ -74,6 +74,7 @@ import org.json.JSONObject
 
 @Composable private fun MacConnect(link:MacSession){
     val ctx=LocalContext.current
+    var manual by remember{mutableStateOf(false)}
     var searching by remember {mutableStateOf(false)}
     val hosts=remember{mutableStateListOf<String>()}
     val scan=rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()){ image->
@@ -113,23 +114,38 @@ import org.json.JSONObject
                     Txt(link.code.chunked(4).joinToString("  "),29,p.accent,mono=true)
                     Txt("양쪽 코드가 모두 일치할 때만 승인하세요. 다르면 연결을 해제하세요.",15,p.ink,lines=3)
                     if(!link.approved) Button(onClick={link.confirm()}){Text("코드가 일치합니다")}
-                } else LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if(link.paired && link.host=="127.0.0.1"){
+                        Txt("USB 케이블과 Mac의 공유 상태를 확인하세요.",15,p.muted,lines=2)
+                        TextButton(onClick={link.connectUsb()}){Text("지금 다시 시도")}
+                    }else if(link.paired){
+                        Button(onClick={link.connectUsb()}){Text("USB로 전환")}
+                    }
+                }
             } else {
+                Button(onClick={searching=false;hosts.clear();manual=false;link.connectUsb()},
+                    modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)){
+                    Icon(Icons.Rounded.Usb,null)
+                    Text(" USB 연결")
+                }
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Choice("USB",on=link.host=="127.0.0.1"){link.host="127.0.0.1"}
                     Choice(if(searching)"검색 중…" else "Wi-Fi 검색",on=searching){
                         hosts.clear();searching=!searching
                     }
+                    Choice("직접 입력",on=manual){manual=!manual}
                     Choice("QR 촬영"){
                         runCatching{scan.launch(null)}.onFailure{link.message="카메라 앱을 사용할 수 없습니다"}
                     }
                 }
-                hosts.forEach{ip->Choice("Mac · "+ip,on=link.host==ip){link.host=ip;searching=false}}
-                OutlinedTextField(link.host,{link.host=it.trim().take(15)},Modifier.fillMaxWidth(),
+                hosts.forEach{ip->Choice("Mac · "+ip,on=link.host==ip){
+                    link.host=ip;searching=false;link.connect()
+                }}
+                if(manual)OutlinedTextField(link.host,{link.host=it.trim().take(15)},Modifier.fillMaxWidth(),
                     label={Text("Mac 주소 · 로컬 IPv4")},singleLine=true)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick={searching=false;link.connect()},enabled=macAddress(link.host),
-                    modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)){Text(if(link.paired)"다시 연결" else "연결 요청")}
+                if(manual || link.host!="127.0.0.1")Button(onClick={searching=false;link.connect()},enabled=macAddress(link.host),
+                    modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)){Text(if(manual)"입력한 주소로 연결" else "Wi-Fi 다시 연결")}
                 if(link.paired) {
                     var remove by remember {mutableStateOf(false)}
                     TextButton(onClick={remove=true}){Text("이 태블릿의 등록 정보 삭제")}
@@ -142,10 +158,14 @@ import org.json.JSONObject
             }
         }
     },{ m->
-        Section("처음 연결하기",Icons.Rounded.VerifiedUser,m){
-            listOf("Mac 메뉴 막대에서 Coredoit Mac Agent를 열고 연결 방식을 선택하세요.",
-                "공유 시작 → 태블릿 초대를 누르세요. USB는 Mac에서 usb.sh를 먼저 실행해야 합니다.",
-                "2분 안에 QR을 찍거나 주소를 입력하고 양쪽 코드를 확인하세요. 조작 권한은 Mac에서 따로 켭니다.").forEachIndexed{i,line->
+        Section(if(link.paired)"등록된 Mac에 연결" else "처음 연결하기",Icons.Rounded.VerifiedUser,m){
+            val steps=if(link.paired)listOf("Mac에서 공유를 시작하세요. USB 자동 복구에서 처음 한 번만 태블릿을 선택하세요.",
+                "케이블을 꽂고 USB 연결을 누르세요. 연결 중 케이블이 빠지면 다시 꽂기만 하세요.",
+                "새 초대는 필요 없습니다. 마우스와 키보드는 연결 후 Mac에서 다시 허용하세요.")
+            else listOf("Mac Agent에서 공유 시작 → 태블릿 초대를 누르세요.",
+                "USB는 Mac의 기기 찾기에서 태블릿을 고른 뒤 USB 연결을 누르세요. Wi-Fi는 QR 촬영을 이용하세요.",
+                "양쪽 코드가 일치하면 승인하세요. 조작 권한은 Mac에서 따로 켭니다.")
+            steps.forEachIndexed{i,line->
                 Row(Modifier.padding(vertical=6.dp)){
                     Txt("0"+(i+1),15,p.accent,Modifier.width(40.dp),FontWeight.Bold)
                     Txt(line,15,p.ink,lines=5)
@@ -184,7 +204,7 @@ internal fun MacSession.summary():String? {
             Txt(if(allowed==0)"읽기 전용 · 제어가 필요하면 Mac에서 해당 기능을 허용하세요." else "사용 가능한 조작 "+allowed+"개",14,p.muted,lines=3)
         }
         if(link.lastIssue.isNotBlank()) Txt("최근 오류   "+link.lastIssue,14,p.accent,lines=3)
-        if(!link.live) Txt(if(usb)"USB 디버깅 승인과 usb.sh 실행 상태를 확인하세요." else "같은 네트워크에서 Mac 공유와 로컬 네트워크 권한을 확인하세요.",14,p.muted,lines=3)
+        if(!link.live) Txt(if(usb)"Mac에서 USB 준비됨 표시와 태블릿의 USB 디버깅 승인을 확인하세요." else "같은 네트워크에서 Mac 공유와 로컬 네트워크 권한을 확인하세요.",14,p.muted,lines=3)
     }
     CardEditor(link.settings)
     Section("AI 사용량",Icons.Rounded.Tune){
