@@ -69,6 +69,7 @@ internal class RemoteDiagnostics(private val clock: () -> Long) {
     private val wired = Counters()
     private val wireless = Counters()
     private var current = wired
+    val wirelessActive get() = started != null && current === wireless
     private var started: Long? = null
     private var disconnects = 0
     private var reconnects = 0

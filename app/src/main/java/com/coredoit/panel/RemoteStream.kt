@@ -68,7 +68,7 @@ internal class RemoteStream(
         results.clear()
         sent=0
         progress=0
-        probeLimit=12
+        probeLimit=if(diagnostics.wirelessActive) 4 else 12
         report="왕복 측정 중"
         measuring=true
     }
@@ -118,7 +118,13 @@ internal class RemoteStream(
             progress=sent-probes.size
             if(packet.optBoolean("ok")){
                 results.add(elapsed)
-                probeLimit=when {
+                // Keep the Wi-Fi queue small during bursts. Increase by one
+                // per fast reply instead of reopening the entire window at once.
+                probeLimit=if(diagnostics.wirelessActive) when {
+                    elapsed>100 -> 2
+                    elapsed>50 -> minOf(4,probeLimit)
+                    else -> minOf(8,probeLimit+1)
+                } else when {
                     elapsed>250 -> 8
                     elapsed>80 -> 10
                     else -> 16
@@ -204,6 +210,9 @@ internal class RemoteStream(
         if(timedOut()){halt("응답 지연 · 입력 중지");return}
         // Coalesce motion more aggressively on links with long round trips.
         val limit=when {
+            diagnostics.wirelessActive && (lastAckMs>100 ||
+                pending.values.firstOrNull()?.let{clock()-it.start>100}==true) -> 1
+            diagnostics.wirelessActive && lastAckMs>50 -> 2
             lastAckMs>160 -> 1
             lastAckMs>80 -> 2
             else -> 4

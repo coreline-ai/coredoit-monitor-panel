@@ -61,6 +61,14 @@ class RemoteTest {
         assertEquals("",unsentPrefix("값",TextRange(0,1),""))
         assertEquals("갑",unsentPrefix("갑",null,""))
     }
+    @Test fun anchoredPinchNeverStartsScroll(){
+        for(sign in listOf(-1,1))for(d in 0..50){
+            assertFalse(startScroll(d.toFloat(),sign*d.toFloat(),10f))
+        }
+        assertFalse(startScroll(10f,0f,10f))
+        assertTrue(startScroll(11f,1f,10f))
+        assertTrue(startScroll(60f,-20f,10f))
+    }
     @Test fun multiTouchDirectionsAndDeadZone(){
         assertNull(pinchKey(30f,10f))
         assertEquals("=",pinchKey(31f,10f))
@@ -269,5 +277,45 @@ class RemoteTest {
         assertTrue(remote.report.contains("USB 권장"))
         remote.dismissReport()
         assertTrue(remote.report.isEmpty() && remote.canType)
+    }
+    @Test fun wifiProbesBoundCongestionAndComplete(){
+        enable()
+        remote.diagnostics.connected(true,false)
+        remote.measure()
+        repeat(20){remote.tick()}
+        assertEquals(4,frames.size)
+        repeat(100){i->
+            now+=120
+            remote.ack(frames[i].put("ok",true))
+            repeat(10){remote.tick()}
+            if(i>=1)assertTrue(frames.size-i-1<=2)
+        }
+        assertTrue(remote.report.contains("100/100") && remote.report.contains("USB 권장"))
+    }
+    @Test fun wifiStallCombinesMovementUntilAck(){
+        enable()
+        remote.diagnostics.connected(true,false)
+        remote.delta("move",1f,1f)
+        remote.tick()
+        now=101
+        repeat(20){remote.delta("move",1f,0f);remote.tick()}
+        assertEquals(1,frames.size)
+        remote.ack(frames.first().put("ok",true))
+        remote.tick()
+        assertEquals(20,frames.last().getInt("x"))
+    }
+    @Test fun twentyRouteChangesIsolateEpochs(){
+        repeat(21){i->
+            remote.diagnostics.connected(true,i%2==0)
+            enable("route$i")
+            assertTrue(remote.text("값ABC한글!"))
+            if(i>0)remote.ack(frames[i-1].put("ok",false))
+            assertTrue(remote.issue.isEmpty())
+            remote.ack(frames.last().put("ok",true))
+        }
+        val stats=remote.diagnostics.snapshot()
+        assertEquals(20,stats.reconnects)
+        assertEquals(0,stats.unanswered)
+        assertEquals(11,stats.accepted)
     }
 }

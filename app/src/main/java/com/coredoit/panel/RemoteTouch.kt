@@ -23,6 +23,11 @@ import androidx.compose.ui.semantics.contentDescription
 import kotlinx.coroutines.*
 import kotlin.math.*
 
+// During an anchored pinch the centroid and radius change by the same
+// distance. Only parallel movement should win the initial scroll decision.
+internal fun startScroll(pan:Float,spread:Float,slop:Float)=
+    pan>slop && pan>abs(spread)*1.5f
+
 internal fun pinchKey(spread:Float,slop:Float):String?=when {
     spread>slop*3 -> "="
     spread< -slop*3 -> "-"
@@ -80,6 +85,7 @@ internal fun spaceKey(fingers:Int,delta:Offset,slop:Float):String?=when {
                         var delta=Offset.Zero
                         var pinch=0f
                         var zoomed=false
+                        var scrolling=false
                         var canceled=false
                         do {
                             val event=awaitPointerEvent()
@@ -93,12 +99,17 @@ internal fun spaceKey(fingers:Int,delta:Offset,slop:Float):String?=when {
                             if(fingers==maxFingers && fingers>0){
                                 contacts=changes.filter{it.pressed}.map{it.position}
                                 delta+=d
-                                if(fingers==2 && gestures && input.keyboard){
-                                    pinch+=event.calculateCentroidSize()-event.calculateCentroidSize(false)
-                                    pinchKey(pinch,slop)?.let{code->
-                                        input.key(code,1)
-                                        pinch=0f;zoomed=true;moved=true
-                                    }
+                                if(fingers==2 && !scrolling && !input.dragging){
+                                    if(gestures && input.keyboard){
+                                        pinch+=event.calculateCentroidSize()-event.calculateCentroidSize(false)
+                                        if(abs(pinch)>slop)moved=true
+                                        if(!zoomed && startScroll(delta.getDistance(),pinch,slop)){
+                                            scrolling=true
+                                        }else pinchKey(pinch,slop)?.let{code->
+                                            input.key(code,1)
+                                            pinch=0f;zoomed=true;moved=true
+                                        }
+                                    }else scrolling=true
                                 }
                                 if(!moved && delta.getDistance()>slop){
                                     moved=true
@@ -108,7 +119,7 @@ internal fun spaceKey(fingers:Int,delta:Offset,slop:Float):String?=when {
                                     if(fingers==1){
                                         val gain=if(precise).35f else if(accel)1f+min(1.8f,d.getDistance()/density/14f) else 1f
                                         input.delta("move",d.x*scale*gain,d.y*scale*gain)
-                                    }else if(fingers==2 && !input.dragging){
+                                    }else if(fingers==2 && scrolling && !input.dragging){
                                         val k=(scroll+10)/60f/density*(if(natural)1 else -1)
                                         input.delta("scroll",d.x*k,d.y*k)
                                     }
@@ -120,7 +131,7 @@ internal fun spaceKey(fingers:Int,delta:Offset,slop:Float):String?=when {
                         when {
                             canceled -> input.release()
                             input.dragging && (!held || !moved) -> input.drag(false)
-                            moved && !zoomed && gestures && input.keyboard ->
+                            moved && !zoomed && !scrolling && gestures && input.keyboard ->
                                 spaceKey(maxFingers,delta,slop)?.let{input.key(it,4)}
                             !moved && tap && maxFingers==2 -> {feedback();input.click(1)}
                             !moved && tap && maxFingers==1 -> {

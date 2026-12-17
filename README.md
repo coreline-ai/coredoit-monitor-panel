@@ -1,7 +1,7 @@
 <div align="center">
   <a href="https://coredoit.com/"><img src="branding/logo.svg" width="76" height="76" alt="Coredoit"></a>
   <h1>Coredoit Panel</h1>
-  <p><kbd>v6.2.1</kbd> &nbsp; <kbd>Android 10+</kbd> &nbsp; <kbd>Kotlin</kbd> &nbsp; <kbd>Jetpack Compose</kbd> &nbsp; <kbd>Media3</kbd> &nbsp; <kbd>SwiftUI</kbd></p>
+  <p><kbd>v6.2.2</kbd> &nbsp; <kbd>Android 10+</kbd> &nbsp; <kbd>Kotlin</kbd> &nbsp; <kbd>Jetpack Compose</kbd> &nbsp; <kbd>Media3</kbd> &nbsp; <kbd>SwiftUI</kbd></p>
   <p><strong>집에서 잠자던 태블릿에 다시 생명을 불어넣습니다.</strong><br>
   한 대의 태블릿을 탁상시계, 디지털 액자, 음악 플레이어, 기기 상태 대시보드, Mac용 트랙패드와 키보드로 사용하세요.</p>
   <p>
@@ -307,6 +307,7 @@ Mac 연동을 사용할 때만 연결된 Mac의 상태를 수신합니다. 로�
 | v3.0.0 | 갤러리에서 독립해 백그라운드에서도 재생되는 뮤직 플레이어를 만들었습니다. |
 | v3.1.0 | 앨범 표지가 화면 전체로 이어지는 플레이어와 다섯 가지 감상 스타일을 추가했습니다. |
 | v3.1.1 | 기본 사진 7장과 내장 음악 커버 4장을 담고, 사진의 색을 살리도록 전체 화면 배경을 조정했습니다. |
+| **v6.2.2** | 한쪽 손가락 고정 확대·축소와 스크롤을 구분하고 Wi-Fi 지연 시 대기 요청 수를 제한합니다. [검증 기록](docs/remote-pad/verification-622.md) |
 | **v6.2.1** | USB 자동 복구, 한 번에 다시 연결, Wi-Fi 연결 대기 중 USB 전환을 추가했습니다. [점검 기록](dev-plan/implement_20261217_103506.md) |
 | **v6.2.0** | Mac 원격 입력 4개 화면과 연결 진단, 단축키 편집, 입력 소스·Caps Lock 표시를 추가했습니다. |
 | **v5.0.1** | Claude 컨텍스트 토큰 표시, Grok 재시도, 한도 경고와 연결 복구를 개선했습니다. [P1~P3 결과](dev-plan/implement_20261216_073033.md) |
@@ -324,9 +325,9 @@ bash mac-agent/build.sh
 bash mac-agent/package.sh
 ```
 
-| v6.2.1 · 버전 코드 29 | 검증 결과 |
+| v6.2.2 · 버전 코드 30 | 검증 결과 |
 | --- | --- |
-| JVM 단위 테스트 | **223개 통과** · 실패 및 건너뜀 없음 |
+| JVM 단위 테스트 | **227개 통과** · 실패 및 건너뜀 없음 |
 | 개인용 APK | 빌드 성공 · 필수 린트 검사 통과 |
 | Personal Lint | **오류 0개 · 경고 10개**. 로컬 인증서 검증 구현 관련 경고 1개가 포함됩니다. |
 | Mac Agent · Apple Silicon | Swift 통신·서명·측정 테스트와 로컬 서명 빌드 통과. 외부 배포용 공증 미실시 |

@@ -7,7 +7,8 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,6 +23,43 @@ import org.json.JSONObject
 class PadQaActivity:ComponentActivity(){
     private val frames=mutableListOf<JSONObject>()
     private val input=RemoteStream{frames.add(it)}
+    private val manual by lazy { intent.getBooleanExtra("manual",false) }
+    private var peak=0
+    private var evidence by mutableStateOf(setOf<String>())
+
+    override fun dispatchTouchEvent(event:MotionEvent):Boolean {
+        if(manual && event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) &&
+            event.deviceId>0 && event.getToolType(0)==MotionEvent.TOOL_TYPE_FINGER){
+            if(event.actionMasked==MotionEvent.ACTION_DOWN)peak=0
+            peak=maxOf(peak,event.pointerCount)
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    private fun observe(){
+        input.tick()
+        for(frame in frames){
+            val action=when(frame.optString("op")){
+                "click"->if(peak==2 && frame.optInt("button")==1)"우클릭" else null
+                "scroll"->if(peak==2)"스크롤" else null
+                "key"->when{
+                    peak==2 && frame.optInt("mods")==1->when(frame.optString("code")){
+                        "="->"확대";"-"->"축소";else->null
+                    }
+                    peak==3 && frame.optInt("mods")==4->"세 손가락 이동"
+                    else->null
+                }
+                else->null
+            }
+            if(action!=null && action !in evidence){
+                evidence+=action
+                android.util.Log.i("CoredoitPadQA","manual fingers=$peak $action")
+            }
+            input.ack(JSONObject().put("epoch","qa").put("n",frame.getLong("n")).put("ok",true))
+        }
+        frames.clear()
+    }
+
     private var numeric by mutableStateOf(false)
     private var result by mutableStateOf("")
     private val root get()=window.decorView
@@ -38,6 +76,11 @@ class PadQaActivity:ComponentActivity(){
             MaterialTheme {
                 Surface(modifier=Modifier.fillMaxSize()){
                     when {
+                        manual->Column(Modifier.fillMaxSize().padding(16.dp)){
+                            Text("두 손가락 탭 · 스크롤 · 확대 · 축소 / 세 손가락 쓸기",fontSize=20.sp)
+                            Text("확인 ${evidence.size}/5   "+evidence.joinToString(" · "),fontSize=18.sp)
+                            TouchSurface(input,prefs,true,{},Modifier.weight(1f).fillMaxWidth())
+                        }
                         result.isNotEmpty()->Text(result,fontSize=22.sp)
                         numeric->NumberGrid(input,true){}
                         else->TouchSurface(input,prefs,true,{},Modifier.fillMaxSize())
@@ -45,6 +88,9 @@ class PadQaActivity:ComponentActivity(){
                 }
             }
             LaunchedEffect(Unit){
+                if(manual){
+                    while(true){delay(16);observe()}
+                }
                 delay(800)
                 result=try{runChecks()}catch(e:Exception){"FAIL "+e.message}
                 android.util.Log.i("CoredoitPadQA",result)
@@ -100,12 +146,18 @@ class PadQaActivity:ComponentActivity(){
             gesture(pair,listOf(-d,d))
             verify("key",if(direction==1)"=" else "-",1)
         }
+        // Keep one finger anchored. The moving centroid must not generate a scroll.
+        val travel=android.view.ViewConfiguration.get(this).scaledTouchSlop*8f
+        for(direction in listOf(1,-1)){
+            gesture(pair,listOf(Offset.Zero,Offset(direction*travel,0f)))
+            verify("key",if(direction==1)"=" else "-",1)
+        }
         for((vector,key) in listOf(Offset(150f,0f) to "Left", Offset(-150f,0f) to "Right",
             Offset(0f,-150f) to "Up",Offset(0f,150f) to "Down")){
             gesture(pair+center,List(3){vector})
             verify("key",key,4)
         }
-        android.util.Log.i("CoredoitPadQA","PASS 8 gestures")
+        android.util.Log.i("CoredoitPadQA","PASS 10 gestures")
         numeric=true
         delay(500)
         val width=minOf(root.width.toFloat(),580f*resources.displayMetrics.density)
@@ -117,6 +169,6 @@ class PadQaActivity:ComponentActivity(){
             verify("text")
             delay(100)
         }
-        return "PASS 8 gestures, 600 digits in "+(SystemClock.elapsedRealtime()-start)+" ms"
+        return "PASS 10 gestures, 600 digits in "+(SystemClock.elapsedRealtime()-start)+" ms"
     }
 }

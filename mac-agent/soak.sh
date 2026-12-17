@@ -7,7 +7,9 @@ serial=${1:?Specify tablet serial}
 duration=${2:-28800}
 period=${3:-60}
 [[ "$serial" != -* && "$duration" =~ ^[0-9]+$ && "$period" =~ ^[1-9][0-9]*$ ]] || exit 2
-device=(adb -s "$serial")
+server=${ADB_SERVER_PORT:-5037}
+[[ "$server" == 5037 || "$server" == 5041 ]] || exit 2
+device=(adb -P "$server" -s "$serial")
 [[ "$("${device[@]}" get-state)" == device ]] || exit 3
 mkdir -p build
 report=$(mktemp "$PWD/build/mac-soak.XXXXXX")
@@ -32,6 +34,6 @@ while true; do
     echo "$elapsed,$pid,$rss,$tcp,$mem,$battery" >> "$report"
     if ((elapsed>=duration)); then break; fi
     delay=$((duration-SECONDS))
-    if ((delay>period)); then delay=$period; fi
+    if ((delay>period)); then delay=$((period-(SECONDS-elapsed))); fi
     if ((delay>0)); then sleep "$delay"; fi
 done
