@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coredoit Panel · 앱 소개 웹 디자인 예시</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f8f6f0;--ink:#191b19;--text:#53564f;--sun:#ffd400;--line:#dedcd3;--deep:#14232b}
+body{margin:0;color:var(--ink);background:var(--paper);font:17px/1.65 Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;word-break:keep-all;letter-spacing:-.02em}
+a{color:inherit;text-underline-offset:5px}
+button,.cta{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border:none;border-radius:40px;background:none;color:inherit;font:inherit;font-weight:650;font-size:15px;cursor:pointer;text-decoration:none}
+:focus-visible{outline:3px solid #2161c2;outline-offset:4px}
+.wrap{width:min(90%,1280px);margin:auto}
+header,.brand,nav,.actions,footer,.controls,.legend{display:flex;align-items:center;gap:24px}
+header,footer{justify-content:space-between;min-height:80px}
+.brand{font-size:21px;font-weight:750;letter-spacing:-.045em;gap:10px}
+nav a,header a{text-decoration:none;font-size:15px;font-weight:600}
+nav a:hover{text-decoration:underline}
+.black,button[aria-pressed=true]{background:var(--ink);color:white}
+.yellow{background:var(--sun)}
+.cta:hover,button:hover{box-shadow:inset 0 0 0 2px var(--ink)}
+.hero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(165deg,#fffdf8 8%,#f8f4e9 74%,#e0d6c4);border-bottom:1px solid var(--line)}
+.hero:before{content:"";position:absolute;inset:0;z-index:-1;background:url('../app/src/main/res/raw/sample_kitten.webp') 75% 50% / cover;filter:blur(38px);opacity:.3;mask-image:linear-gradient(90deg,transparent 30%,black 89%)}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:24px;align-items:center;padding:clamp(68px,10vh,128px) 0 clamp(75px,12vh,170px);min-height:min(780px,calc(92svh - 80px))}
+.copy{grid-column:span 5}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(48px,5vw,74px);font-weight:750;letter-spacing:-.055em;line-height:1.12;margin:18px 0 24px}
+small,.label{font:650 12px/1.5 system-ui;letter-spacing:.11em}
+.copy p{font-size:clamp(17px,1.35vw,20px);color:var(--text)}
+.actions{gap:12px;margin-top:32px;flex-wrap:wrap}
+.actions .cta{min-height:50px;gap:18px}
+.actions a:not(.cta){font-size:15px;font-weight:600;padding:10px}
+figure{grid-column:span 7;text-align:center;min-width:0}
+#stage{perspective:1400px;padding:3% 0 4%}
+.device{width:100%;background:linear-gradient(140deg,#474741,#101010 36%);border:2px solid #74746f;border-radius:5% / 7.6%;padding:1.95%;box-shadow:1px 4px #51514d,2px 8px 10px #31261730,5px 30px 38px -15px #39250965,inset 0 0 0 2px #121212;transform:rotateY(var(--yaw,0deg)) rotateX(var(--pitch,0deg))}
+.screen{position:relative;display:block;aspect-ratio:1.6;background:#111;overflow:hidden;border-radius:3% / 4.8%}
+.screen img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.controls{justify-content:center;gap:4px;flex-wrap:wrap;margin:16px 0 10px}
+.controls button{padding:0 16px}
+figcaption{font-size:14px;min-height:26px}
+#listen{background:var(--sun)}
+#player,.periods{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#player{justify-content:center;margin-top:12px;font-size:14px;font-variant-numeric:tabular-nums}
+#player progress{width:clamp(60px,9vw,140px);accent-color:var(--ink)}
+#compare{background:#ede5d8;transition:color .32s,background-color .32s}
+#compare.night{background:var(--deep);color:#fff}
+#compare.night [aria-pressed=true]{background:var(--sun);color:var(--ink)}
+#compare .split{align-items:center}
+#compare figure{grid-column:auto}
+#compare figcaption{margin-top:14px}
+#compare .device{margin:0 auto 18px;max-width:660px}
+.periods{margin:24px 0 16px;gap:4px}
+#compare .note{font-size:14px}
+@media(prefers-reduced-motion:reduce){#compare{transition:none}}
+[hidden]{display:none!important}
+section{padding:clamp(72px,8vw,130px) 0}
+h2{font-size:clamp(32px,3.5vw,52px);line-height:1.2;letter-spacing:-.05em;margin:16px 0 28px}
+.split{display:grid;grid-template-columns:5fr 7fr;gap:48px}
+.row{display:grid;grid-template-columns:1fr 2.3fr;gap:24px;padding:24px 0;border-top:1px solid var(--line)}
+.row p{color:var(--text)}
+.row b{font-size:19px}
+.legend{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:48px;font-size:14px}
+.legend i{display:block;height:86px;background:var(--swatch);border-radius:8px;margin-bottom:12px;border:1px solid #191b191a}
+.legend code{display:block;letter-spacing:0}
+.dark{background:var(--deep);color:#fff}
+.dark a{color:#e1e9ec}
+.dark .row{border-color:#ffffff33}
+.dark .row p{color:#d2dce1}
+.dark small{color:var(--sun)}
+footer{font-size:14px;flex-wrap:wrap;padding:24px 0}
+@media(max-width:1023px){
+.wrap{width:calc(100% - 64px)}
+.grid,.split{grid-template-columns:1fr;gap:32px}
+.copy,figure{grid-column:auto;text-align:center}
+.grid{padding:48px 0 64px}
+figure{max-width:720px;width:100%;margin:auto}
+.actions{justify-content:center;margin-top:20px}
+h1{font-size:52px;line-height:1.16}
+nav{display:none}
+}
+@media(max-width:767px){
+.wrap{width:calc(100% - 40px)}
+header{min-height:64px;gap:8px}
+.brand{font-size:17px;gap:7px}
+.brand img{width:28px}
+header .cta{font-size:13px;min-height:44px;padding:0 14px}
+.grid{padding:38px 0 50px;gap:24px}
+h1{font-size:clamp(34px,10.2vw,52px);margin:10px 0 14px}
+.copy p{font-size:16px}
+.actions{gap:4px}
+.controls{display:grid;grid-template-columns:repeat(3,1fr) 1.45fr;gap:0}
+.controls button{padding:0 3px;font-size:14px}
+.row{grid-template-columns:1fr;gap:6px}
+.legend{grid-template-columns:repeat(3,1fr);row-gap:20px}
+.legend i{height:56px}
+.split{gap:12px}
+footer{gap:12px}
+}
+@media(max-width:360px){.wrap{width:calc(100% - 32px)}.brand{font-size:15px}.actions .cta{padding:0 14px;gap:6px}}
+</style>
+<div class="hero">
+<header class="wrap">
+<div class="brand"><img src="../branding/logo.svg" width="36" alt="">Coredoit Panel</div>
+<nav><a href="#compare">낮과 밤</a><a href="#guide">디자인 사양</a><a href="#references">영상 분석</a></nav>
+<a class="cta black" href="../README.md#시작하기">설치 방법 ↗</a>
+</header>
+<main class="grid wrap">
+<div class="copy">
+<small>ANDROID 10+ &nbsp; / &nbsp; TABLET</small>
+<h1>서랍 속 태블릿을<br>다시 책상 위로.</h1>
+<p>좋아하는 사진을 띄우고, 음악을 듣고,<br>밤에는 시계로 쓰세요.</p>
+<div class="actions"><button class="cta yellow" id="next">모드 바꿔보기 <span aria-hidden="true">→</span></button><a href="#guide">설계 해설 ↓</a></div>
+</div>
+<figure id="modes">
+<div id="stage"><div class="device"><a class="screen" href="assets/screenshots/gallery.png" target="_blank" rel="noopener" title="원본 화면 열기"><img src="assets/screenshots/gallery.png" alt="고양이 사진과 시계가 있는 디지털 액자" width="1920" height="1200"></a></div></div>
+<div class="controls" role="group" aria-label="앱 화면 선택">
+<button aria-pressed="true">액자</button><button aria-pressed="false">음악</button><button aria-pressed="false">시계</button><button aria-pressed="false">대시보드</button>
+</div>
+<figcaption aria-live="polite">좋아하는 사진 위에 시계와 날짜를 더하세요.</figcaption>
+<div id="player" hidden><button id="listen">▶ 재즈 미리듣기</button>
+<progress aria-label="재즈 재생 위치" value="0" max="1"></progress><span id="elapsed">0:00</span></div>
+<audio preload="none" src="../app/src/main/res/raw/gallery_jazz.m4a"></audio>
+</figure>
+</main>
+</div>
+<section id="compare">
+<div class="wrap split">
+<div><small>DAY &amp; NIGHT &nbsp; / &nbsp; 자동화 예시</small>
+<h2>밤이 되면 시계로.</h2>
+<p>낮에는 좋아하는 사진을 띄워 두세요.<br>밤에는 시간을 보기 편하도록 배경을 어둡게 바꿉니다.</p>
+<div class="periods" role="group" aria-label="시간대별 화면 비교">
+<button aria-pressed="true">낮 · 액자</button><button aria-pressed="false">밤 · 시계</button>
+</div>
+<p class="note">앱에서 전환 시간을 설정할 수 있습니다.<br>이 예시는 화면만 바꾸며 기기 설정은 그대로 유지합니다.</p></div>
+<figure><div class="device"><a class="screen" href="assets/screenshots/gallery-split.png" target="_blank" rel="noopener" title="원본 화면 열기"><img loading="lazy" src="assets/screenshots/gallery-split.png" alt="강아지 사진과 시계가 나란히 있는 분할형 액자"></a></div>
+<figcaption aria-live="polite">낮에는 사진 옆에 시계와 기기 상태가 보입니다.</figcaption>
+</figure></div>
+</section>
+<section id="guide" class="wrap">
+<div class="split">
+<div><small>01 &nbsp; / &nbsp; LAYOUT</small><h2>기기 하나로 보여주는<br>네 가지 쓰임.</h2><p>위 화면은 실제 앱 캡처를 사용한 웹 시안입니다. 태블릿 화면을 누르면 원본이 열립니다. 수치는 촬영 당시의 예시입니다.</p></div>
+<div>
+<div class="row"><b>5열과 7열</b><p>최대 1280px 안에서 문구에 5열, 가로 태블릿에 7열을 줍니다. 1024px 미만에서는 제목과 기기를 위아래로 놓습니다.</p></div>
+<div class="row"><b>한글 두 줄</b><p>첫 줄에서 태블릿을 떠올리고, 다음 줄에서 어디에 둘지 상상하게 합니다. 제목 행간은 넓은 화면에서 1.12, 좁은 화면에서 1.16입니다.</p></div>
+<div class="row"><b>16:10 화면</b><p>모드를 바꿀 때 기기 위치와 화면 비율을 유지합니다. 음악을 선택한 뒤 미리듣기를 눌러 보세요. 다른 모드를 고르면 재생이 멈춥니다.</p></div>
+<div class="row"><b>작은 회전</b><p>넓은 화면에서 아래로 스크롤하면 태블릿이 정면을 향합니다. 터치 화면과 동작 줄이기 설정에서는 정면을 유지합니다.</p></div>
+</div></div>
+<div class="legend">
+<div><i style="--swatch:var(--paper)"></i>배경<code>#F8F6F0</code></div>
+<div><i style="--swatch:var(--ink)"></i>제목 · 기기<code>#191B19</code></div>
+<div><i style="--swatch:var(--text)"></i>본문<code>#53564F</code></div>
+<div><i style="--swatch:var(--sun)"></i>주요 행동<code>#FFD400</code></div>
+<div><i style="--swatch:var(--deep)"></i>어두운 섹션<code>#14232B</code></div>
+</div>
+</section>
+<section class="dark" id="references"><div class="wrap split">
+<div><small>02 &nbsp; / &nbsp; REFERENCES</small><h2>첫 화면에서 직접<br>해볼 수 있는 일.</h2><a href="web-design-guide.md">영상 분석과 전체 제작 가이드 ↗</a></div>
+<div>
+<div class="row"><b><a href="https://www.youtube.com/watch?v=XXIlx_ei9ME&t=523s">08:43 Stillwave</a></b><p>호수에 떠 있는 듯한 플레이어와 재생 버튼이 보입니다. Coredoit의 음악 모드에서도 앱에 담긴 곡을 직접 들어볼 수 있게 했습니다.</p></div>
+<div class="row"><b><a href="https://www.youtube.com/watch?v=XXIlx_ei9ME&t=578s">09:38 Mallow</a></b><p>인형과 앱 화면이 하나의 장면을 이룹니다. 여기서는 잠든 고양이 사진의 따뜻한 색을 기기 바깥으로 이어 봤습니다.</p></div>
+<div class="row"><b><a href="https://www.youtube.com/watch?v=XXIlx_ei9ME&t=598s">09:58 Oakory</a></b><p>방 안에서 가구를 직접 골라 봅니다. 태블릿에서는 같은 자리에 놓인 기기의 용도를 바꾸는 동작으로 옮겼습니다.</p></div>
+</div>
+</div></section>
+<footer class="wrap"><b>Coredoit Panel &nbsp; / &nbsp; 디자인 가이드</b><a href="photos.md">사진 출처</a><a href="#modes">모드 체험으로 ↑</a></footer>
+<script>
+const one=s=>document.querySelector(s);
+const buttons=[...document.querySelectorAll('.controls button')],screenLink=one('.screen'),caption=one('#modes figcaption'),audio=one('audio'),listen=one('#listen');
+const modes=[
+ ['gallery','고양이 사진과 시계가 있는 디지털 액자',caption.textContent],
+ ['premium','재즈 앨범 표지를 펼친 음악 플레이어','표지 색으로 채운 화면에서 내장 재즈를 들어보세요.'],
+ ['desk','시간과 충전 상태를 표시하는 탁상시계','시각과 충전 상태를 책상에서 함께 확인하세요.'],
+ ['dashboard','배터리와 메모리 등 기기 상태 대시보드','배터리와 메모리 사용량을 한눈에 확인하세요.']
+];
+const reduce=matchMedia('(prefers-reduced-motion:reduce)');
+let selected=0,requested=0,version=0;
+async function selectMode(index){
+ const token=++version;
+ requested=index;
+ const [file,alt,description]=modes[index];
+ const image=new Image();
+ image.src='assets/screenshots/'+file+'.png';
+ image.alt=alt;
+ if(index!==selected)caption.textContent='화면을 불러오는 중입니다.';
+ try{await image.decode()}catch{
+ if(token===version){caption.textContent='화면을 열지 못했습니다. 모드를 다시 선택하세요.';requested=selected}
+ return;
+ }
+ if(token!==version)return;
+ if(index!==1){audio.pause();audio.currentTime=0}
+ one('#player').hidden=index!==1;
+ caption.textContent=description;
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+ if(index===selected)return;
+ selected=index;
+ const old=screenLink.querySelector('img:last-child');
+ screenLink.replaceChildren(old,image);
+ old.alt='';
+ screenLink.href=image.src;
+ if(!reduce.matches)await image.animate([{opacity:0},{opacity:1}],{duration:220,easing:'ease-out'}).finished;
+ old.remove();
+}
+buttons.forEach((b,i)=>b.onclick=()=>selectMode(i));
+one('#next').onclick=()=>selectMode((requested+1)%modes.length);
+function updatePlayer(){
+ const t=audio.currentTime;
+ const clock=time=>Math.floor(time/60)+':'+String(Math.floor(time%60)).padStart(2,'0');
+ one('#player progress').value=audio.duration?t/audio.duration:0;
+ one('#elapsed').textContent=clock(t)+(audio.duration?' / '+clock(audio.duration):'');
+ listen.textContent=audio.ended?'▶ 다시 듣기':!audio.paused?'Ⅱ 일시정지':t>0?'▶ 이어듣기':'▶ 재즈 미리듣기';
+}
+for(const event of ['timeupdate','loadedmetadata','play','pause','ended','seeked'])audio.addEventListener(event,updatePlayer);
+listen.onclick=async()=>{
+ if(!audio.paused){audio.pause();return}
+ if(audio.ended)audio.currentTime=0;
+ try{await audio.play();if(selected===1)caption.textContent=modes[1][2]}
+ catch(e){if(selected===1&&e.name!=='AbortError')caption.textContent='음원을 재생하지 못했습니다. 브라우저의 M4A 지원과 파일 경로를 확인하세요.'}
+};
+const comparison=one('#compare'),periodButtons=[...document.querySelectorAll('.periods button')];
+const compareLink=one('#compare .screen'),compareCaption=one('#compare figcaption');
+const periods=[
+ [compareLink.href,compareLink.firstElementChild.alt,compareCaption.textContent],
+ ['assets/screenshots/night.png','검은 바탕에 시각을 크게 표시하는 야간 시계','밤에는 사진을 숨기고 어두운 바탕에 시간을 크게 표시합니다.']
+];
+let pendingPeriod=0;
+periodButtons.forEach((button,i)=>button.onclick=async()=>{
+ const token=++pendingPeriod;
+ const [src,alt,text]=periods[i];
+ const image=new Image();
+ image.src=src;image.alt=alt;
+ try{await image.decode()}catch{
+  if(token!==pendingPeriod)return;
+  const link=document.createElement('a');
+  link.href=src;link.textContent='원본 캡처 열기';
+  compareCaption.replaceChildren('화면을 불러오지 못했습니다. ',link);return;
+ }
+ if(token!==pendingPeriod)return;
+ comparison.classList.toggle('night',i===1);
+ periodButtons.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ compareLink.replaceChildren(image);compareLink.href=image.src;
+ compareCaption.textContent=text;
+});
+const stage=one('#stage'),device=one('#stage .device'),wide=matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)');
+let dx=0,dy=0,frame=0;
+function pose(){
+ frame=0;
+ const strength=wide.matches&&!reduce.matches?Math.max(0,1-scrollY/400):0;
+ device.style.setProperty('--yaw',(-5+dx*2)*strength+'deg');
+ device.style.setProperty('--pitch',(1-dy*1.5)*strength+'deg');
+}
+function draw(){if(!frame)frame=requestAnimationFrame(pose)}
+stage.onpointermove=e=>{
+ if(!wide.matches||reduce.matches)return;
+ const box=stage.getBoundingClientRect();
+ dx=2*(e.clientX-box.left)/box.width-1;dy=2*(e.clientY-box.top)/box.height-1;draw();
+};
+stage.onpointerleave=()=>{dx=dy=0;draw()};
+addEventListener('scroll',()=>{if(scrollY<400||device.style.getPropertyValue('--yaw')!=='0deg')draw()},{passive:true});wide.onchange=reduce.onchange=draw;pose();
+</script>
+</html>
