@@ -10,6 +10,7 @@
     <a href="#mac-companion">Mac Companion</a> ·
     <a href="#시작하기">시작하기</a> ·
     <a href="#개발과-검증">개발과 검증</a> ·
+    <a href="HANDOFF.md">새 Mac 개발 인수인계</a> ·
     <a href="docs/guide.md">사용 가이드</a>
   </p>
 </div>

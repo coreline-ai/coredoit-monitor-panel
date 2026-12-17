@@ -17,7 +17,8 @@ Mac은 Xcode와 macOS 13 이상을 대상으로 한다. Android는 JDK 17 또는
 ```bash
 mac-agent/test.sh
 mac-agent/build.sh
-open "build/v5.0.1/Coredoit Mac Agent.app"
+version="$(plutil -extract CFBundleShortVersionString raw mac-agent/Info.plist)"
+open "build/v$version/Coredoit Mac Agent.app"
 ./gradlew :app:testDebugUnitTest :app:assemblePersonal :app:lintDebug
 mac-agent/package.sh
 ```
