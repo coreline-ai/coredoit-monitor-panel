@@ -1,6 +1,10 @@
 <div align="center">
   <a href="https://coredoit.com/"><img src="branding/logo.svg" width="76" height="76" alt="Coredoit"></a>
   <h1>Coredoit Panel</h1>
+  <p>
+    <a href="https://agitoolslab.com/projects/coredoit-panel/"><strong>소개 페이지 바로가기 ↗</strong></a> &nbsp;·&nbsp;
+    <a href="https://agitoolslab.com/projects/coredoit-panel/showcase/"><strong>쇼케이스 보기 ↗</strong></a>
+  </p>
   <p><kbd>v6.2.3</kbd> &nbsp; <kbd>Android 10+</kbd> &nbsp; <kbd>Kotlin</kbd> &nbsp; <kbd>Jetpack Compose</kbd> &nbsp; <kbd>Media3</kbd> &nbsp; <kbd>SwiftUI</kbd></p>
   <p><strong>집에서 잠자던 태블릿에 다시 생명을 불어넣습니다.</strong><br>
   한 대의 태블릿을 탁상시계, 디지털 액자, 음악 플레이어, 기기 상태 대시보드, Mac용 트랙패드와 키보드로 사용하세요.</p>
