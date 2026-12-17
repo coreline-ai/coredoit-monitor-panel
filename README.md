@@ -2,6 +2,10 @@
   <a href="https://coredoit.com/"><img src="branding/logo.svg" width="76" height="76" alt="Coredoit"></a>
   <h1>Coredoit Panel</h1>
   <p>
+    <a href="https://agitoolslab.com/projects/coredoit-panel/"><img src="docs/assets/banners/intro.webp" width="49%" alt="소개 페이지 바로가기 — 노을 사진과 시계를 띄운 Coredoit Panel 태블릿"></a>
+    <a href="https://agitoolslab.com/projects/coredoit-panel/showcase/"><img src="docs/assets/banners/showcase.webp" width="49%" alt="쇼케이스 보기 — Mac과 태블릿의 실시간 성능 대시보드"></a>
+  </p>
+  <p>
     <a href="https://agitoolslab.com/projects/coredoit-panel/"><strong>소개 페이지 바로가기 ↗</strong></a> &nbsp;·&nbsp;
     <a href="https://agitoolslab.com/projects/coredoit-panel/showcase/"><strong>쇼케이스 보기 ↗</strong></a>
   </p>
