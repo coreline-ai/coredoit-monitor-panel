@@ -4,6 +4,9 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.net.Proxy
+import java.net.InetAddress
+import java.net.Socket
+import javax.net.SocketFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.Signature
@@ -65,11 +68,23 @@ internal class MacTrust(val expected:String):X509TrustManager {
     }
 }
 
+// Avoid holding small pointer and key frames behind unacknowledged data.
+internal object PanelSocketFactory:SocketFactory(){
+    private fun Socket.interactive()=apply{tcpNoDelay=true}
+    override fun createSocket()=Socket().interactive()
+    override fun createSocket(host:String,port:Int)=Socket(host,port).interactive()
+    override fun createSocket(host:InetAddress,port:Int)=Socket(host,port).interactive()
+    override fun createSocket(host:String,port:Int,local:InetAddress?,localPort:Int)=
+        Socket(host,port,local,localPort).interactive()
+    override fun createSocket(host:InetAddress,port:Int,local:InetAddress?,localPort:Int)=
+        Socket(host,port,local,localPort).interactive()
+}
+
 internal fun macSocket(host:String,pin:String,listener:(()->String)->WebSocketListener):WebSocket {
     require(macAddress(host))
     val trust=MacTrust(pin)
     val ssl=SSLContext.getInstance("TLS").apply { init(null,arrayOf(trust),null) }
-    val client=OkHttpClient.Builder().sslSocketFactory(ssl.socketFactory,trust)
+    val client=OkHttpClient.Builder().socketFactory(PanelSocketFactory).sslSocketFactory(ssl.socketFactory,trust)
         .hostnameVerifier { name,session ->
             name==host && session.peerCertificates.size==1 &&
                 (pin.isEmpty() || macHash(session.peerCertificates[0].encoded)==pin)

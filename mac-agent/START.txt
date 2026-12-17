@@ -1,4 +1,4 @@
-Coredoit Panel 5.0.1 · 개인용 Mac Companion
+Coredoit Panel 6.2.0 · 개인용 Mac Companion
 
 설치
 1. 압축을 풀고 Coredoit Mac Agent.app을 Mac의 응용 프로그램 폴더에 복사합니다.
@@ -32,3 +32,10 @@ Claude Code 한도가 없으면 상태 표시줄이 제공하는 최근 입력·
 선택 설치 시 이 폴더에서 /usr/bin/python3 -I usage.py install 을 실행하세요.
 기존 상태 표시줄 설정은 ~/.coredoit-panel/settings.before-ai.json에 백업합니다.
 로컬 수집 중지 및 복원은 /usr/bin/python3 -I usage.py restore 로 진행하세요.
+
+원격 입력
+기존 등록을 유지하려면 새 빌드에서 macOS가 요청하는 Agent 키체인 접근을 확인하세요.
+시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용에서 현재 버전의 앱을 승인합니다.
+등록된 태블릿을 연결한 뒤 Mac 메뉴에서 마우스와 키보드를 개별 허용합니다.
+태블릿에서 Mac → 원격 입력을 열고 트랙패드, 키보드, 하이브리드, 숫자를 선택합니다.
+입력 대상은 Mac의 현재 활성 창입니다. 입력 중지 또는 연결 해제로 승인을 종료합니다.

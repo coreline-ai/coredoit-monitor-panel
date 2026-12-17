@@ -181,14 +181,16 @@ import org.json.JSONObject
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 Glyph(if(link.host=="127.0.0.1")Icons.Rounded.Usb else Icons.Rounded.Wifi,tint(mint))
                 Txt(m.optString("chip","Mac")+"   ·   "+if(link.stale)"수신 지연" else link.latency?.let{"$it ms"} ?: "연결됨",20,p.ink,Modifier.weight(1f),FontWeight.Bold)
-                Choice(if(link.aiFocus)"Mac" else "AI 사용량"){link.aiFocus=!link.aiFocus}
+                Choice("원격 입력"){link.remoteOpen=true}
+                Choice(if(link.padFocus)"Mac" else "컨트롤 패드"){link.padFocus=!link.padFocus;link.aiFocus=false}
+                Choice(if(link.aiFocus)"Mac" else "AI 사용량"){link.aiFocus=!link.aiFocus;link.padFocus=false}
                 Choice("축소",icon=Icons.Rounded.FullscreenExit){link.focus=false}
             }
             LaunchedEffect(link.aiNotice){
-                if(link.aiNotice.isNotEmpty() && options.flag("aiAuto"))link.aiFocus=true
+                if(!link.padFocus && link.aiNotice.isNotEmpty() && options.flag("aiAuto"))link.aiFocus=true
             }
             if(link.alert.isNotEmpty()) Txt(link.alert,16,p.accent,lines=3)
-            if(link.aiFocus) AiDashboard(link,m) else MacMetrics(m,link,s.data){link.openMusic=true;link.focus=false}
+            if(link.padFocus) MacControls(link,m,false) else if(link.aiFocus) AiDashboard(link,m) else MacMetrics(m,link,s.data){link.openMusic=true;link.focus=false}
             Row(Modifier.fillMaxWidth().background(p.surface.copy(alpha=.85f),MaterialTheme.shapes.large).padding(16.dp),
                 horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
                 Glyph(Icons.Rounded.Computer,p.accent)

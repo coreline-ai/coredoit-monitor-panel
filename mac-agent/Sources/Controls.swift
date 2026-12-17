@@ -72,6 +72,21 @@ struct Controls {
         ("launch","등록한 앱 열기"),("slides","Keynote 슬라이드"),("spaces","데스크톱과 Mission Control"),
         ("lock","화면 잠금"),("sleep","디스플레이 잠자기")
     ]
+    static let padGrants=Set(["volume","output","light","music","launch","slides","spaces","lock","sleep"])
+    static func hints(_ grants:Set<String>,actions:[[String:String]])->[String] {
+        let ids=Set(actions.compactMap{$0["id"]})
+        var notes=[String]()
+        if !padGrants.isSubset(of:grants) {notes.append("Mac Agent에서 필요한 제어 항목을 허용하세요.")}
+        if grants.contains("volume") && !ids.contains("volume") {notes.append("현재 출력 장치에서 시스템 음량 조절을 지원하지 않습니다.")}
+        if grants.contains("output") && !ids.contains(where:{$0.hasPrefix("output:")}) {notes.append("전환할 오디오 출력 장치가 없습니다.")}
+        if grants.contains("light") && !ids.contains("light") {notes.append("연결된 화면에서 밝기 제어를 지원하지 않습니다.")}
+        if grants.contains("launch") && !ids.contains(where:{$0.hasPrefix("app:")}) {notes.append("Mac Agent에서 실행할 앱을 등록하세요.")}
+        if grants.contains("slides") && !ids.contains("forward") {notes.append("Keynote를 맨 앞에 두고 발표를 시작하세요.")}
+        if (grants.contains("spaces") && !ids.contains("mission")) || (grants.contains("lock") && !ids.contains("lock")) {
+            notes.append("공간 이동과 잠금은 Mac 손쉬운 사용에서 Agent 승인이 필요합니다.")
+        }
+        return notes
+    }
     var apps=UserDefaults.standard.stringArray(forKey:"approvedApps") ?? []
     private var track=Packet()
     private var lastArtwork=""
@@ -102,6 +117,9 @@ struct Controls {
             }
         }
         if grants.contains("light"),brightness() != nil {add("light","화면 밝기","화면")}
+        if grants.contains("music"), !musicOpen, Self.url("com.apple.Music") != nil {
+            add("openMusic","음악 앱 열기","Music")
+        }
         if grants.contains("music"),musicOpen {
             add("prev","이전 곡","Music");add("play","재생 · 일시정지","Music");add("next","다음 곡","Music")
         }
@@ -126,6 +144,7 @@ struct Controls {
         return error==nil ? result : nil
     }
     func run(_ id:String,value:Int?)->Bool {
+        if id=="openMusic", let url=Self.url("com.apple.Music") {return NSWorkspace.shared.open(url)}
         if id.hasPrefix("app:") {
             let app=String(id.dropFirst(4))
             guard apps.contains(app),let url=Self.url(app) else {return false}

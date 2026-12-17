@@ -1,5 +1,9 @@
 package com.coredoit.panel
 
+import androidx.core.graphics.scale
+
+import androidx.core.net.toUri
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -26,7 +30,6 @@ import kotlin.math.*
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 
 internal data class Backdrop(val type:Int=0,val blur:Int=64,val light:Int=62,val saturation:Int=115,
@@ -79,7 +82,7 @@ internal class ArtCache(private val ctx:Context) {
         covers.get(key)?.let {return it}
         val embedded=if(key.startsWith("content:")) runCatching {
             android.media.MediaMetadataRetriever().use { reader ->
-                reader.setDataSource(ctx,Uri.parse(key))
+                reader.setDataSource(ctx,key.toUri())
                 reader.embeddedPicture?.let { bytes ->
                     val opts=BitmapFactory.Options().apply {inJustDecodeBounds=true}
                     BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)
@@ -99,7 +102,7 @@ internal class ArtCache(private val ctx:Context) {
     private fun external(uri:String):Bitmap? {
         photos.get(uri)?.let{return it}
         return runCatching {
-            android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(ctx.contentResolver,Uri.parse(uri))){decoder,info,_->
+            android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(ctx.contentResolver,uri.toUri())){decoder,info,_->
                 decoder.allocator=android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
                 val scale=min(1f,1600f/max(info.size.width,info.size.height))
                 decoder.setTargetSize(max(1,(info.size.width*scale).roundToInt()),max(1,(info.size.height*scale).roundToInt()))
@@ -110,7 +113,7 @@ internal class ArtCache(private val ctx:Context) {
         val image=cover(song)
         val photo=if(prefs.type>=4 && prefs.uri.isNotEmpty()) external(prefs.uri) else null
         val src=photo ?: image
-        val sample=Bitmap.createScaledBitmap(image,36,36,true)
+        val sample=image.scale(36,36,true)
         val px=IntArray(1296)
         sample.getPixels(px,0,36,0,0,36,36)
         val base=Color(0xff000000.toInt() or sleeveTone(px))
@@ -120,7 +123,7 @@ internal class ArtCache(private val ctx:Context) {
         val blurred=if(radius<=0) src else backgrounds.get(key) ?: run {
             val scale=192f/max(src.width,src.height)
             val w=max(1,(src.width*scale).roundToInt()); val h=max(1,(src.height*scale).roundToInt())
-            val small=Bitmap.createScaledBitmap(src,w,h,true)
+            val small=src.scale(w,h,true)
             var data=IntArray(w*h)
             small.getPixels(data,0,w,0,0,w,h)
             repeat(3){data=boxPass(boxPass(data,w,h,radius),h,w,radius)}

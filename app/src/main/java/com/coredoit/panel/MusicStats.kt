@@ -1,5 +1,7 @@
 package com.coredoit.panel
 
+import androidx.core.content.edit
+
 import android.content.Context
 import android.media.AudioManager
 import android.os.BatteryManager
@@ -28,7 +30,7 @@ internal class Listening(val deck:MusicDeck) {
     private fun record(){
         val now=SystemClock.elapsedRealtime()
         val today=LocalDate.now().toString()
-        history.edit().putLong(today,history.getLong(today,0)+(now-last)).apply()
+        history.edit { putLong(today,history.getLong(today,0)+(now-last)) }
         last=now
         val value=battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         if(battery.isCharging || value !in 1..100 || baseline<value) {
@@ -58,14 +60,14 @@ internal class Listening(val deck:MusicDeck) {
 }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-@Composable internal fun MusicStats(d:MusicDeck,s:BoardState,m:Modifier){
+@Composable internal fun MusicStats(d:MusicDeck,s:BoardState,modifier:Modifier){
     val stats=d.listening
     val days=(0..6).map{stats.daily(it)}
     val data=s.data
     val manager=d.ctx.getSystemService(AudioManager::class.java)
     val routes=runCatching { manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
         .map{it.productName.toString()}.filter{it.isNotBlank()}.distinct() }.getOrDefault(emptyList())
-    Column(m.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+    Column(modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
         Plate {
             Txt("감상 통계 · 재생 시간 (분:초)",18,p.ink)
             Info("오늘",musicTime(days.first()))
@@ -90,7 +92,7 @@ internal class Listening(val deck:MusicDeck) {
             val format=d.player.audioFormat
             if(format!=null) Txt(listOfNotNull(format.sampleMimeType,format.sampleRate.takeIf{it>0}?.let{"$it Hz"},
                 format.channelCount.takeIf{it>0}?.let{"$it 채널"},format.bitrate.takeIf{it>0}?.let{"${it/1000} kbps"}).joinToString(" · "),14,p.muted,lines=2)
-            d.settings.toggle("saveBattery","충전 중이 아닐 때 잔량 15% 이하에서 일시정지")
+            d.settings.Toggle("saveBattery","충전 중이 아닐 때 잔량 15% 이하에서 일시정지")
         }
     }
 }

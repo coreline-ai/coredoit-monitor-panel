@@ -1,5 +1,7 @@
 package com.coredoit.panel
 
+import androidx.core.net.toUri
+
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract as Docs
@@ -33,7 +35,7 @@ internal suspend fun musicTracks(cr:ContentResolver,source:MusicSource):Playlist
     for(raw in if(folders) source.folders else source.files) {
         ensureActive()
         try {
-            val root=Uri.parse(raw)
+            val root=raw.toUri()
             val query=if(folders) Docs.buildChildDocumentsUriUsingTree(root,Docs.getTreeDocumentId(root)) else root
             val cols=if(folders) arrayOf(Doc.COLUMN_DISPLAY_NAME,Doc.COLUMN_DOCUMENT_ID,Doc.COLUMN_MIME_TYPE)
                 else arrayOf(Doc.COLUMN_DISPLAY_NAME)

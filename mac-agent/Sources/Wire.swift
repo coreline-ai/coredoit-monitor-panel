@@ -44,3 +44,20 @@ struct RequestGate {
         return allowed.contains(action)
     }
 }
+
+// One ordered input stream per explicit grant. Never reuse a grant after teardown.
+struct InputGate {
+    private(set) var epoch=UUID().uuidString
+    private(set) var index=0
+    private var since=0.0
+    private var count=0
+    mutating func accept(_ message:Packet,now:Double)->Bool {
+        guard message["epoch"] as? String==epoch,
+              let n=message["n"] as? Int,n==index+1 else {return false}
+        if now-since>=1 {count=0;since=now}
+        guard count<150 else {return false}
+        count+=1
+        index=n
+        return true
+    }
+}

@@ -1,5 +1,7 @@
 package com.coredoit.panel
 
+import androidx.core.net.toUri
+
 import android.content.*
 import android.net.Uri
 import androidx.activity.compose.*
@@ -23,13 +25,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.*
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun Album.choices(key:String,label:String,values:List<String>,default:Int=0) {
+@Composable internal fun Album.Choices(key:String,label:String,values:List<String>,default:Int=0) {
     Txt(label,14,p.muted)
     FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
         values.forEachIndexed { i,v -> Choice(v,on=number(key,default)==i){ set(key,i) } }
     }
 }
-@Composable internal fun Album.toggle(key:String,label:String,default:Boolean=false) {
+@Composable internal fun Album.Toggle(key:String,label:String,default:Boolean=false) {
     val checked=flag(key,default)
     Row(Modifier.fillMaxWidth().clickable { set(key,!checked) },verticalAlignment=Alignment.CenterVertically) {
         Txt(label,15,p.ink,Modifier.weight(1f),lines=2)
@@ -115,7 +117,7 @@ internal fun visiblePhotos(all:List<Photo>,excluded:List<String>):List<Photo> {
                 item { Profiles(book,a,switch) }
                 item {
                     Plate {
-                        a.choices("foldersIndex","사진 불러오기",listOf("선택 이미지만","선택 폴더만"))
+                        a.Choices("foldersIndex","사진 불러오기",listOf("선택 이미지만","선택 폴더만"))
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             Choice(if(sel.folders)"＋ 폴더 추가" else "＋ 이미지 추가",on=true){
@@ -128,7 +130,7 @@ internal fun visiblePhotos(all:List<Photo>,excluded:List<String>):List<Photo> {
                                 book.releaseUnused(cr,sel.items) }
                         }
                         if (!sel.folders) SampleStrip(a, sel.items)
-                        a.toggle("dedup","내용이 같은 사진 한 번만 표시")
+                        a.Toggle("dedup","내용이 같은 사진 한 번만 표시")
                         if(a.flag("dedup")) Txt("파일 크기가 같은 사진의 내용을 비교합니다. 대용량 폴더에서는 시간이 걸립니다.",13,p.muted,lines=3)
                         if(note.isNotEmpty()) Txt(note,14,p.accent,lines=3)
                         if(library==null) LinearProgressIndicator()
@@ -141,16 +143,16 @@ internal fun visiblePhotos(all:List<Photo>,excluded:List<String>):List<Photo> {
                         val disabled=a.list("disabled")
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Checkbox(raw !in disabled,{ a.save("disabled",if(it) disabled-raw else disabled+raw) })
-                            Txt(Uri.parse(raw).lastPathSegment.orEmpty(),14,p.ink,Modifier.weight(1f),lines=2)
+                            Txt(raw.toUri().lastPathSegment.orEmpty(),14,p.ink,Modifier.weight(1f),lines=2)
                             Key(Icons.Rounded.Close,"폴더 해제"){a.save(source,sel.items-raw);book.releaseUnused(cr,listOf(raw))}
                         }
                     }
                     item { Plate {
-                        a.toggle("deep","하위 폴더 포함")
-                        a.toggle("hidden","숨김 항목 제외",true)
-                        a.toggle("screens","스크린샷 제외")
-                        a.choices("shape","방향",listOf("전체","가로","세로"))
-                        a.choices("minimum","짧은 변 최소 해상도",listOf("제한 없음","720","1080","1440"))
+                        a.Toggle("deep","하위 폴더 포함")
+                        a.Toggle("hidden","숨김 항목 제외",true)
+                        a.Toggle("screens","스크린샷 제외")
+                        a.Choices("shape","방향",listOf("전체","가로","세로"))
+                        a.Choices("minimum","짧은 변 최소 해상도",listOf("제한 없음","720","1080","1440"))
                     } }
                 }
                 itemsIndexed(all,key={_,photo->photo.uri}){ _,photo ->

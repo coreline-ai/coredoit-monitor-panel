@@ -1,5 +1,7 @@
 package com.coredoit.panel
 
+import androidx.core.net.toUri
+
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,11 +48,11 @@ import kotlinx.coroutines.*
     val enabled=flag("music")
     LaunchedEffect(enabled,source){ preview=false }
     Plate {
-        toggle("music","배경 음악")
+        Toggle("music","배경 음악")
         if(!enabled) Txt("앨범마다 음악과 음량을 따로 저장합니다.",13,p.muted,lines=2)
         else Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-            choices("musicType","음악 선택",listOf("내장 사운드","음악 파일","음악 폴더"))
-            if(source.type==0) choices("mood","분위기",moods,1)
+            Choices("musicType","음악 선택",listOf("내장 사운드","음악 파일","음악 폴더"))
+            if(source.type==0) Choices("mood","분위기",moods,1)
             else {
                 val playlist by produceState<Playlist?>(null,source,refresh) {
                     value=null
@@ -65,7 +67,7 @@ import kotlinx.coroutines.*
                 val names=remember(playlist){ playlist?.tracks?.associate { it.uri to it.title }.orEmpty() }
                 selected.forEach { raw ->
                     Row(verticalAlignment=Alignment.CenterVertically) {
-                        Txt(names[raw] ?: Uri.parse(raw).lastPathSegment.orEmpty().substringAfterLast('/'),14,p.ink,Modifier.weight(1f),lines=2)
+                        Txt(names[raw] ?: raw.toUri().lastPathSegment.orEmpty().substringAfterLast('/'),14,p.ink,Modifier.weight(1f),lines=2)
                         Key(Icons.Rounded.Close,"음악 선택 해제"){
                             preview=false
                             save(key,selected-raw)
@@ -84,12 +86,12 @@ import kotlinx.coroutines.*
                 Choice(if(preview)"미리 듣기 정지" else "▶ 15초 미리 듣기",on=preview){ preview=!preview }
                 if(preview) {
                     LaunchedEffect(Unit) { delay(15000);preview=false }
-                    Txt(GallerySound(a,rules,false,false,true),14,p.accent,lines=2)
+                    Txt(gallerySound(a,rules,false,false,true),14,p.accent,lines=2)
                 }
             }
-            toggle("musicFade","시작·종료 페이드",true)
-            toggle("musicNight","야간 ${rules.from}~${rules.until}시 · 설정 음량의 35%로 줄이기",true)
-            choices("musicTimer","취침 타이머 · 음악만 종료",sleepMinutes.map { if(it==0) "끔" else "${it}분" })
+            Toggle("musicFade","시작·종료 페이드",true)
+            Toggle("musicNight","야간 ${rules.from}~${rules.until}시 · 설정 음량의 35%로 줄이기",true)
+            Choices("musicTimer","취침 타이머 · 음악만 종료",sleepMinutes.map { if(it==0) "끔" else "${it}분" })
         }
     }
 }

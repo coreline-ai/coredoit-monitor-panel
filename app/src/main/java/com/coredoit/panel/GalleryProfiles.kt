@@ -1,5 +1,9 @@
 package com.coredoit.panel
 
+import androidx.core.content.edit
+
+import androidx.core.net.toUri
+
 import android.content.*
 import android.net.Uri
 import androidx.activity.compose.*
@@ -49,16 +53,16 @@ internal class Albums(val prefs:SharedPreferences,val playerPrefs:SharedPreferen
         val rest=ids-id
         if(base==id) select("default")
         index.save("ids",rest)
-        val edit=prefs.edit()
-        prefs.all.keys.filter{it.startsWith(profileKey(id,""))}.forEach {edit.remove(it)}
-        edit.apply()
+        prefs.edit {
+            prefs.all.keys.filter{it.startsWith(profileKey(id,""))}.forEach {remove(it)}
+        }
         loaded.remove(id)
     }
     fun releaseUnused(cr:ContentResolver,removed:List<String>) {
         val player=Album(playerPrefs,"music")
         val used=(ids.flatMap { album(it).grants() }+player.grants()+readBackdrop(player.get("backdrop")).uri).toSet()
         removed.filter { it.startsWith("content:") && it !in used }.forEach { runCatching {
-            cr.releasePersistableUriPermission(Uri.parse(it),Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            cr.releasePersistableUriPermission(it.toUri(),Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } }
     }
 }
@@ -89,7 +93,7 @@ internal class Albums(val prefs:SharedPreferences,val playerPrefs:SharedPreferen
                     onClick={switch(book.create(name.trim()))}) {Text("추가")}
                 if(a.id!="default") TextButton(onClick={confirm=true}){ Text("현재 프로필 삭제") }
             }
-            a.toggle("schedule","매일 정해진 시간에 재생")
+            a.Toggle("schedule","매일 정해진 시간에 재생")
             if(a.flag("schedule")) {
                 for((key,label,default) in listOf(Triple("from","시작",8),Triple("until","종료",18))){
                     Txt(label+" "+a.number(key,default)+"시",15,p.ink)

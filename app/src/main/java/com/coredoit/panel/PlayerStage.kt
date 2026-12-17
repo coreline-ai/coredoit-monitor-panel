@@ -109,7 +109,7 @@ internal fun barGain(value:Float,sensitivity:Int)=(value*sensitivity/100f).coerc
 }
 
 @Composable internal fun PlayerStage(d:MusicDeck,song:Song?,art:Art?,style:Int,wide:Boolean,visible:Boolean,
-    time:Long,coverModifier:Modifier) {
+    time:Long,modifier:Modifier) {
     val accent=art?.accent ?: Color.White
     val center=centeredPlayer(style,wide)
     val active=LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState().value==Lifecycle.State.RESUMED
@@ -122,7 +122,7 @@ internal fun barGain(value:Float,sensitivity:Int)=(value*sensitivity/100f).coerc
             else->minOf(maxWidth*.79f,maxHeight*(if(visible) .50f else .77f))
         }
         val cover:@Composable ()->Unit={
-            Box(Modifier.size(side).then(coverModifier),contentAlignment=Alignment.Center){
+            Box(Modifier.size(side).then(modifier),contentAlignment=Alignment.Center){
                 when(style){
                     2->RecordArt(art?.cover,d.playing && active,accent)
                     3->Spectrum(d,accent,art?.cover,active)

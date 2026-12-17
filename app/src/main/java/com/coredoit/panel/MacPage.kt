@@ -24,8 +24,8 @@ import org.json.JSONObject
 @Composable internal fun MacPage(s:BoardState) {
     val link=LocalMac.current
     val sample=link.sample
-    var tab by rememberSaveable { mutableIntStateOf(if(link.openMusic) 2 else if(link.aiFocus) 4 else 0) }
-    LaunchedEffect(Unit){ if(link.openMusic){tab=2;link.aiFocus=false};link.openMusic=false }
+    var tab by rememberSaveable { mutableIntStateOf(if(link.openMusic) 2 else if(link.padFocus) 1 else if(link.aiFocus) 4 else 0) }
+    LaunchedEffect(Unit){ if(link.openMusic){tab=2;link.padFocus=false;link.aiFocus=false};link.openMusic=false }
     LaunchedEffect(link.aiNotice){
         if(link.aiNotice.isNotEmpty() && link.settings.flag("aiAuto") && tab==0){
             tab=4
@@ -48,6 +48,7 @@ import org.json.JSONObject
                     sample?.let{if(link.seconds==0)"방금 수신" else link.seconds.toString()+"초 전"}).joinToString("  ·  "),
                     14,if(link.live)tint(mint) else p.muted,lines=2)
             }
+            if(!link.active && sample==null)Choice("입력 미리보기"){link.remoteOpen=true}
             if(link.active) Choice("연결 해제"){link.detach();tab=0}
         }
         if(sample==null) {
@@ -55,9 +56,10 @@ import org.json.JSONObject
         } else {
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 listOf("대시보드","컨트롤 패드","음악","설정","AI 사용량").forEachIndexed { i,label->
-                    Choice(label,on=tab==i){tab=i;link.aiFocus=i==4}
+                    Choice(label,on=tab==i){tab=i;link.padFocus=i==1;link.aiFocus=i==4}
                 }
-                Choice("전체 화면",icon=Icons.Rounded.Fullscreen){link.aiFocus=tab==4;link.focus=true}
+                Choice("원격 입력",icon=Icons.Rounded.Mouse){link.remoteOpen=true}
+                Choice("전체 화면",icon=Icons.Rounded.Fullscreen){link.padFocus=tab==1;link.aiFocus=tab==4;link.focus=true}
             }
             when(tab) {
                 0->MacMetrics(sample,link,s.data){tab=2}
@@ -187,14 +189,14 @@ internal fun MacSession.summary():String? {
     CardEditor(link.settings)
     Section("AI 사용량",Icons.Rounded.Tune){
         val a=link.settings
-        a.toggle("aiAlerts","한도 70% · 90% · 100% 도달 및 초기화 알림")
-        if(a.flag("aiAlerts")) a.toggle("aiAuto","알림이 오면 Mac 대시보드에서 AI 탭 열기")
-        a.toggle("aiOverlay","시계·갤러리의 Mac 요약에 사용률 추가")
+        a.Toggle("aiAlerts","한도 70% · 90% · 100% 도달 및 초기화 알림")
+        if(a.flag("aiAlerts")) a.Toggle("aiAuto","알림이 오면 Mac 대시보드에서 AI 탭 열기")
+        a.Toggle("aiOverlay","시계·갤러리의 Mac 요약에 사용률 추가")
         Txt("시계와 갤러리에는 아래 Mac 상태 표시도 함께 켜세요.",13,p.muted,lines=2)
     }
     Section("전체 화면",Icons.Rounded.Fullscreen) {
         val a=link.settings
-        a.toggle("photo","사진 배경 사용")
+        a.Toggle("photo","사진 배경 사용")
         if(a.flag("photo")){
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 samplePhotos.values.forEachIndexed{i,photo-> Choice(photo.name,on=a.number("scene",2)==i){a.set("scene",i)}}
@@ -214,12 +216,12 @@ internal fun MacSession.summary():String? {
             "musicView" to "Mac 음악 재생 시 갤러리로 전환","idle" to "Mac 화면에서 5분 동안 입력이 없으면 액자로 전환",
             "alerts" to "CPU·메모리 압력·외장 디스크 경고",
             "overlay" to "탁상시계와 갤러리 정보 영역에 Mac 상태 표시").forEach{(key,label)->
-            a.toggle(key,label)
+            a.Toggle(key,label)
         }
         if(a.flag("overlay")){
-            a.toggle("showCPU","CPU 표시",true)
-            a.toggle("showRAM","메모리 표시",true)
-            a.toggle("showNet","수신 속도 표시")
+            a.Toggle("showCPU","CPU 표시",true)
+            a.Toggle("showRAM","메모리 표시",true)
+            a.Toggle("showNet","수신 속도 표시")
         }
         Txt("화면 복귀·잠자기·액자 전환은 자동으로 Mac 모드에 들어온 경우에 적용됩니다.",13,p.muted,lines=3)
     }
@@ -251,7 +253,7 @@ internal fun MacSession.summary():String? {
 private data class Action(val id:String,val label:String,val group:String)
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable private fun MacControls(link:MacSession,m:JSONObject,musicOnly:Boolean){
+@Composable internal fun MacControls(link:MacSession,m:JSONObject,musicOnly:Boolean){
     val raw=m.optJSONArray("actions")
     val options=link.settings
     val profile=if(musicOnly) "" else options.get("pad","")
@@ -267,7 +269,15 @@ private data class Action(val id:String,val label:String,val group:String)
     }.sortedBy {order.indexOf(it.id).takeIf {n->n>=0} ?: Int.MAX_VALUE}
     var confirm by remember{mutableStateOf<Action?>(null)}
     var edit by remember{mutableStateOf(false)}
+    val hints=if(musicOnly) null else m.optJSONArray("controlHints")
+    @Composable fun Conditions(){
+        if(hints!=null && hints.length()>0) Plate(Modifier.fillMaxWidth()){
+            Txt("사용 조건",16,p.ink)
+            repeat(minOf(10,hints.length())) { Txt("• "+hints.optString(it).take(120),14,p.muted,lines=3) }
+        }
+    }
     if(actions.isEmpty()){
+        if(hints!=null && hints.length()>0){Conditions();return}
         Txt("읽기 전용입니다. Mac에서 필요한 기능을 허용하고 대상 앱을 실행하세요.",16,p.muted,lines=3)
         return
     }
@@ -320,6 +330,7 @@ private data class Action(val id:String,val label:String,val group:String)
             }
         }
     }
+    Conditions()
     confirm?.let { item->
         AlertDialog(onDismissRequest={confirm=null},title={Text("실행할까요?  ·  "+item.label)},
             confirmButton={TextButton(enabled=link.live && item in actions,onClick={confirm=null;link.send(item.id,confirmed=true)}){Text("실행")}},

@@ -1,5 +1,7 @@
 package com.coredoit.panel
 
+import androidx.core.net.toUri
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -61,7 +63,7 @@ internal fun readBackdrop(raw:String):Backdrop {
     fun apply(){
         if(b.type==5 && b.uri.isBlank()){message="이미지를 먼저 선택하세요.";return}
         if(b.uri.isNotBlank() && b.uri!=initial.uri){
-            try {ctx.contentResolver.takePersistableUriPermission(Uri.parse(b.uri),Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+            try {ctx.contentResolver.takePersistableUriPermission(b.uri.toUri(),Intent.FLAG_GRANT_READ_URI_PERMISSION)}
             catch(e:SecurityException){message="이 파일의 권한을 저장할 수 없습니다. 다시 선택하세요.";return}
         }
         a.set("backdrop",raw)
@@ -83,10 +85,10 @@ internal fun readBackdrop(raw:String):Backdrop {
     }
     Column(Modifier.fillMaxHeight()){
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
-            a.choices("fullStyle","스타일 · 바로 저장",fullStyles)
+            a.Choices("fullStyle","스타일 · 바로 저장",fullStyles)
             if(a.number("fullStyle")==3){
-                a.choices("specType","스펙트럼",listOf("막대","대칭","원형"))
-                a.choices("specColor","색상",listOf("앨범","흰색","민트","주황"))
+                a.Choices("specType","스펙트럼",listOf("막대","대칭","원형"))
+                a.Choices("specColor","색상",listOf("앨범","흰색","민트","주황"))
                 Txt("감도",14,p.ink)
                 Slider(a.number("specSensitivity",110).toFloat(),{a.set("specSensitivity",it.toInt())},valueRange=30f..240f)
             }
@@ -116,14 +118,14 @@ internal fun readBackdrop(raw:String):Backdrop {
             option("앨범 강조색",b.tint){b.copy(tint=it)}
             HorizontalDivider()
             Txt("자동화 · 바로 저장",16,p.ink)
-            a.toggle("autoFull","곡 재생 시 전체 화면",true)
+            a.Toggle("autoFull","곡 재생 시 전체 화면",true)
             val times=listOf("끔","5초","10초","30초")
-            a.choices("enterDelay","재생 화면에서 무입력 시 진입",times)
-            a.choices("hideDelay","재생 중 컨트롤 숨김",times,if(a.number("fullStyle")==1) 1 else 2)
-            a.toggle("fullAwake","전체 화면에서 화면 유지",true)
-            a.toggle("chargeAwake","충전 중 화면 유지")
-            a.toggle("nightDim","야간 밝기 감소",true)
-            a.toggle("restoreFull","앱 재실행 시 전체 화면 복원")
+            a.Choices("enterDelay","재생 화면에서 무입력 시 진입",times)
+            a.Choices("hideDelay","재생 중 컨트롤 숨김",times,if(a.number("fullStyle")==1) 1 else 2)
+            a.Toggle("fullAwake","전체 화면에서 화면 유지",true)
+            a.Toggle("chargeAwake","충전 중 화면 유지")
+            a.Toggle("nightDim","야간 밝기 감소",true)
+            a.Toggle("restoreFull","앱 재실행 시 전체 화면 복원")
         }
         if(message.isNotEmpty()) Txt(message,14,p.accent,lines=3)
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){

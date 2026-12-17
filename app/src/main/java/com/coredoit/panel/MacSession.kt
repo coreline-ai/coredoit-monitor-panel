@@ -22,6 +22,7 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
     private var usageLog=AiLog()
     val aiSeries get()=usageLog.series
     var aiNotice by mutableStateOf("")
+    var padFocus by mutableStateOf(false)
     var aiFocus by mutableStateOf(false)
     var focus by mutableStateOf(false)
     var latency by mutableStateOf<Long?>(null)
@@ -78,6 +79,17 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
     private var previousTrack=""
     private var timeout:Job?=null
 
+    var remoteOpen by mutableStateOf(false)
+    val remote=RemoteStream { packet ->
+        val ws=socket
+        val stop=packet.optString("op") in setOf("release","stop")
+        ws!=null && paired && ready.isNotBlank() && (live || stop) &&
+            (stop || ws.queueSize()<16384) &&
+            ws.send(packet.put("type","input").put("session",ready).put("v",1).toString())
+    }
+
+    val stability=StabilityRun(remote)
+
     fun resume() {
         if (paired && (armed || !suspendedByUser && settings.flag("reconnect")) && !active) connect()
     }
@@ -87,6 +99,10 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
         armed=restore
     }
     private fun clearData() {
+        stability.stop("연결 종료")
+        remote.update(null)
+        remote.diagnostics.connected(false,host=="127.0.0.1")
+        remoteOpen=false
         sample=null
         readings=emptyList()
         usageLog=AiLog()
@@ -147,11 +163,16 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
             withTimeoutOrNull(3500){result.await()}?.let {host=it}
         } finally {search.stop();runCatching{lock?.release()}}
     }
+    private var padActive=false
+    fun padMode(active:Boolean){
+        padActive=active
+        if(sample!=null)probe(SystemClock.elapsedRealtime())
+    }
     private fun probe(now:Long) {
         if (!adaptive || ready.isEmpty()) return
         probeAt=now
         socket?.send(JSONObject().put("type","probe").put("v",1).put("session",ready)
-            .put("token",now).put("interval",interval).toString())
+            .put("padActive",padActive).put("token",now).put("interval",interval).toString())
     }
     fun connect(invite:MacInvite?=null) {
         if (invite!=null && paired && invite.pin!=pin) {message="등록한 Mac과 다릅니다";return}
@@ -216,9 +237,15 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
             override fun onClosing(webSocket:WebSocket,code:Int,reason:String)=dispatch(webSocket){failed("Mac에서 연결 종료")}
             override fun onFailure(webSocket:WebSocket,t:Throwable,response:Response?)=dispatch(webSocket){
                 if(t is javax.net.ssl.SSLException) {
-                    active=false
-                    sleeping=false
-                    failed("Mac 인증서 확인 실패 · 등록 기기를 확인하세요")
+                    val invalid=generateSequence<Throwable>(t){it.cause}.take(10).any{
+                        it is java.security.cert.CertificateException || it is javax.net.ssl.SSLPeerUnverifiedException
+                    }
+                    if(invalid || !paired){
+                        active=false
+                        sleeping=false
+                    }
+                    failed(if(invalid)"Mac 인증서 확인 실패 · 등록 기기를 확인하세요"
+                        else "보안 연결 실패 · Mac 공유 시작 및 키체인 승인 상태를 확인하세요")
                 } else failed(when {
                     host=="127.0.0.1" -> "USB 케이블과 usb.sh 연결을 확인하세요"
                     t is java.net.SocketTimeoutException -> "시간 초과 · 같은 네트워크와 방화벽을 확인하세요"
@@ -248,10 +275,15 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
                     "ready" -> {
                         check(ready.isEmpty() && proofNonce.isNotEmpty() && proofNonce==m.getString("session"))
                         adaptive=m.optBoolean("adaptive")
+                        remote.supported=m.optBoolean("remoteInput")
+                        remote.extendedKeys=remote.supported && m.optBoolean("extendedKeys")
                         ready=proofNonce
                         window=MacWindow(ready)
                         if (paired || approved) finish()
                     }
+                    "inputState" -> if(paired && padActive && live && ready.isNotBlank() && m.optString("session")==ready)
+                        remote.update(m.optJSONObject("remote"))
+                    "inputAck" -> if(ready.isNotBlank() && m.optString("session")==ready) remote.ack(m)
                     "echo" -> if(adaptive && m.optString("session")==ready && m.optLong("token")==probeAt)
                         latency=SystemClock.elapsedRealtime()-probeAt
                     "sample" -> if (paired && ready.isNotEmpty() && window.accept(m)) update(m)
@@ -279,6 +311,8 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
         message="승인됨 · 첫 데이터 대기 중"
     }
     private fun update(m:JSONObject) {
+        if(sample==null)remote.diagnostics.connected(true,host=="127.0.0.1")
+        remote.update(m.optJSONObject("remote"))
         val now=SystemClock.elapsedRealtime()
         if (last>0 && now-last>=macStaleMs(adaptive,interval)) {history=emptyList();traffic=emptyList();alerts=MacAlerts()}
         last=now

@@ -51,34 +51,34 @@ internal fun nextSlide(i:Int,step:Int,size:Int,repeat:Boolean):Int? {
     Plate {
         Column(verticalArrangement=Arrangement.spacedBy(9.dp)){
             Txt("재생 설정 · 자동 저장",18,p.ink)
-            choices("interval","사진 전환",listOf("5초","10초","30초","1분","5분","10분","30분","직접 입력"),2)
+            Choices("interval","사진 전환",listOf("5초","10초","30초","1분","5분","10분","30분","직접 입력"),2)
             if(number("interval",2)==7) OutlinedTextField(get("custom","30"),{
                 if(it.length<=5 && it.all(Char::isDigit)) set("custom",it)
             },label={ Text("초 · 1~86400 (적용 "+seconds()+"초)") })
-            choices("order","순서",listOf("선택순","이름순","최신 수정순","오래된순","랜덤"),4)
-            if(number("order",4)==4 && flag("repeat",true)) toggle("uniqueRound","한 바퀴 안에서 중복 방지",true)
-            toggle("repeat","반복 재생",true)
-            toggle("resume","마지막 사진부터 이어보기",true)
-            choices("effect","전환 효과",listOf("없음","페이드","슬라이드","확대","축소","랜덤"),1)
-            choices("speed","전환 속도",listOf("느리게","보통","빠르게"),1)
-            toggle("motion","천천히 확대")
+            Choices("order","순서",listOf("선택순","이름순","최신 수정순","오래된순","랜덤"),4)
+            if(number("order",4)==4 && flag("repeat",true)) Toggle("uniqueRound","한 바퀴 안에서 중복 방지",true)
+            Toggle("repeat","반복 재생",true)
+            Toggle("resume","마지막 사진부터 이어보기",true)
+            Choices("effect","전환 효과",listOf("없음","페이드","슬라이드","확대","축소","랜덤"),1)
+            Choices("speed","전환 속도",listOf("느리게","보통","빠르게"),1)
+            Toggle("motion","천천히 확대")
         }
     }
     Plate {
         Column(verticalArrangement=Arrangement.spacedBy(9.dp)){
-            choices("fit","사진 크기",listOf("전체 보기","채우기","원본"))
-            choices("matte","여백",listOf("검정","흰색","테마색","블러","직접 지정"),3)
+            Choices("fit","사진 크기",listOf("전체 보기","채우기","원본"))
+            Choices("matte","여백",listOf("검정","흰색","테마색","블러","직접 지정"),3)
             if(number("matte",3)==4) OutlinedTextField(get("hex","20252D"),{ text ->
                 if(text.length<=6 && text.all { it.digitToIntOrNull(16)!=null }) set("hex",text)
             },label={Text("배경색 RGB · 6자리")},singleLine=true)
-            choices("portrait","세로 사진",listOf("중앙","두 장 나란히"))
-            choices("rotation","사진 회전",listOf("자동","90°","180°","270°"))
-            choices("orientation","화면 방향",listOf("자동","가로","세로"))
+            Choices("portrait","세로 사진",listOf("중앙","두 장 나란히"))
+            Choices("rotation","사진 회전",listOf("자동","90°","180°","270°"))
+            Choices("orientation","화면 방향",listOf("자동","가로","세로"))
             Txt("밝기 "+number("brightness",70)+"%",14,p.muted)
             Slider(number("brightness",70).toFloat(),{set("brightness",it.toInt())},valueRange=1f..100f)
-            toggle("awake","재생 중 화면 유지",true)
-            toggle("cool","온도 경고 기준 이상이면 밝기 25%로 제한",true)
-            toggle("emptyClock","재생할 사진이 사라지면 탁상시계")
+            Toggle("awake","재생 중 화면 유지",true)
+            Toggle("cool","온도 경고 기준 이상이면 밝기 25%로 제한",true)
+            Toggle("emptyClock","재생할 사진이 사라지면 탁상시계")
             Txt("시작·무입력·충전·야간 전환은 모드 → 자동화에서 설정합니다.",14,p.muted,lines=3)
             Txt("좌우로 넘기기 · 위아래 밝기 · 두 번 탭 재생/정지 · 길게 눌러 정보 · 두 손가락 확대",14,p.muted,lines=4)
         }
@@ -216,7 +216,7 @@ internal data class Frame(val photo:Photo,val image:ImageBitmap,val second:Image
                     }
                 }
             })
-        val music=if(current!=null) GalleryAudio(s,a,paused,muted,controls) else null
+        val music=if(current!=null) galleryAudio(s,a,paused,muted,controls) else null
         if(controls && music!=null) Row(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(12.dp)
             .widthIn(max=340.dp).background(p.surface,MaterialTheme.shapes.large).padding(horizontal=10.dp),
             verticalAlignment=Alignment.CenterVertically) {

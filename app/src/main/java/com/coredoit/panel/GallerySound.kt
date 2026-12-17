@@ -1,8 +1,9 @@
 package com.coredoit.panel
 
+import androidx.core.net.toUri
+
 import android.content.Context
 import android.media.*
-import android.net.Uri
 import android.os.SystemClock
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,7 +63,7 @@ private class SoundSession(val ctx:Context,val album:Album,val rules:Rules,val r
             player.setOnCompletionListener { end.complete(true) }
             withContext(Dispatchers.IO) {
                 if(track.resource!=0) ctx.resources.openRawResourceFd(track.resource).use { player.setDataSource(it) }
-                else player.setDataSource(ctx,Uri.parse(track.uri))
+                else player.setDataSource(ctx,track.uri.toUri())
                 player.prepare()
             }
             if(end.isCompleted) return false
@@ -100,7 +101,7 @@ private class SoundSession(val ctx:Context,val album:Album,val rules:Rules,val r
     }
 }
 
-@Composable internal fun GallerySound(album:Album,rules:Rules,paused:Boolean,muted:Boolean,preview:Boolean=false):String {
+@Composable internal fun gallerySound(album:Album,rules:Rules,paused:Boolean,muted:Boolean,preview:Boolean=false):String {
     val context=LocalContext.current.applicationContext
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     val resumed=lifecycle.currentStateFlow.collectAsState().value==Lifecycle.State.RESUMED

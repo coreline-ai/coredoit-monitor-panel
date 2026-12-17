@@ -11,6 +11,7 @@ final class Peer {
     var key = ""
     var ready = false
     var sending = false
+    var padUntil=0.0
     init(_ connection:NWConnection) {self.connection=connection}
     func send(_ message:Packet, done:(()->Void)?=nil) {
         var body=message
@@ -30,6 +31,7 @@ final class Agent:ObservableObject {
     @Published var invitation=""
     @Published var paired:String
     private let ephemeral:Bool
+    let remote=RemoteInput()
     private let usage=UsageMeter()
     @Published var grants=Set<String>() {
         didSet { if !grants.contains("ai") {usage.clear()} }
@@ -62,6 +64,7 @@ final class Agent:ObservableObject {
             observers.append(center.addObserver(forName:event,object:nil,queue:.main) { [weak self] _ in
                 guard let self else {return}
                 self.awake=active
+                self.remote.attach(active && !self.locked && self.connected != nil)
                 if !active,let peer=self.connected {peer.send(["type":"sleep","session":peer.nonce])}
                 else {self.meter=Meter();self.nextSample=0;self.addressCheck=0;self.tick()}
             })
@@ -69,6 +72,7 @@ final class Agent:ObservableObject {
         for (event,value) in [("com.apple.screenIsLocked",true),("com.apple.screenIsUnlocked",false)] {
             observers.append(DistributedNotificationCenter.default().addObserver(forName:NSNotification.Name(event),object:nil,queue:.main) { [weak self] _ in
                 self?.locked=value
+                self?.remote.attach(!value && self?.connected != nil)
                 if value {self?.reject();self?.grants.removeAll()}
             })
         }
@@ -116,7 +120,10 @@ final class Agent:ObservableObject {
         guard let identity=sec_identity_create(id.identity) else {throw AgentIdentity.Failure.invalid}
         sec_protocol_options_set_local_identity(tls.securityProtocolOptions,identity)
         sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions,.TLSv12)
-        let params=NWParameters(tls:tls)
+        let tcp=NWProtocolTCP.Options()
+        tcp.noDelay=true
+        let params=NWParameters(tls:tls,tcp:tcp)
+        if lan {params.serviceClass = .responsiveData}
         let ws=NWProtocolWebSocket.Options()
         ws.autoReplyPing=true
         ws.maximumMessageSize=4096
@@ -128,6 +135,7 @@ final class Agent:ObservableObject {
     }
 
     func stop(){
+        remote.attach(false)
         generation=UUID()
         timer?.invalidate()
         listener?.cancel()
@@ -179,13 +187,14 @@ final class Agent:ObservableObject {
     private func permit(_ p:Peer){
         connected?.connection.cancel()
         connected=p
+        remote.attach(!ephemeral && !locked && awake)
         meter=Meter()
         interval=1
         nextSample=0
         sequence=0
         status="태블릿 연결됨"
         p.ready=true
-        p.send(["type":"ready","session":p.nonce,"adaptive":true])
+        p.send(["type":"ready","session":p.nonce,"adaptive":true,"remoteInput":true,"extendedKeys":true])
         tick()
     }
     private func attach(_ p:Peer) {
@@ -199,7 +208,7 @@ final class Agent:ObservableObject {
                 self.receive(p)
             case .failed,.cancelled:
                 self.peers.removeAll{$0===p}
-                if self.connected===p {self.connected=nil;self.usage.clear();self.status=self.online;self.controls.clear()}
+                if self.connected===p {self.remote.attach(false);self.connected=nil;self.usage.clear();self.status=self.online;self.controls.clear()}
                 if self.candidate===p {self.reject()}
             default:break
             }
@@ -218,7 +227,12 @@ final class Agent:ObservableObject {
                 return
             }
             guard self.running,error==nil,let data, let packet=Wire.decode(data),
-                  self.handle(packet,p) else {p.connection.cancel();return}
+                  self.handle(packet,p) else {
+                // Do not wait for the asynchronous cancellation callback to release a drag.
+                if self.connected===p { self.remote.attach(false) }
+                p.connection.cancel()
+                return
+            }
             self.receive(p)
         }
     }
@@ -238,8 +252,20 @@ final class Agent:ObservableObject {
             return true
         }
         guard connected===p,paired==p.key,m["session"] as? String==p.nonce else {return false}
+        if m["type"] as? String=="input" {
+            // Agent handling only. Queueing, network RTT and rendering are separate.
+            let started = DispatchTime.now().uptimeNanoseconds
+            let ok = !ephemeral && awake && !locked && remote.handle(m)
+            let processingUs = (DispatchTime.now().uptimeNanoseconds - started) / 1_000
+            p.send(["type":"inputAck","session":p.nonce,"epoch":m["epoch"] as? String ?? "",
+                    "n":m["n"] as? Int ?? 0,"ok":ok,"processingUs":processingUs])
+            return true
+        }
         if m["type"] as? String=="probe" {
             guard let (token,seconds)=Wire.probe(m,session:p.nonce) else {return false}
+            let active=m["padActive"] as? Bool == true
+            if !active && p.padUntil>0 {nextSample=0}
+            p.padUntil=active ? ProcessInfo.processInfo.systemUptime+20 : 0
             if interval != seconds {interval=seconds;nextSample=0}
             p.send(["type":"echo","token":token,"session":p.nonce])
             return true
@@ -256,6 +282,7 @@ final class Agent:ObservableObject {
     }
 
     private func tick(){
+        remote.refresh()
         if !invitation.isEmpty && inviteEnd<=Date() {reject()}
         let uptime=ProcessInfo.processInfo.systemUptime
         if lan && uptime>=addressCheck {
@@ -265,16 +292,26 @@ final class Agent:ObservableObject {
         }
         guard let p=connected,!p.sending,awake else {return}
         let now=ProcessInfo.processInfo.systemUptime
-        guard now+0.2>=nextSample else {return}
-        nextSample=now+Double(interval)
+        let pad=p.padUntil>now && !locked && !ephemeral
+        if now+0.2<nextSample && !locked {
+            if pad {
+                p.sending=true
+                p.send(["type":"inputState","session":p.nonce,"remote":remote.info]){[weak p] in p?.sending=false}
+            }
+            return
+        }
+        nextSample=now+Double(pad ? max(interval,3) : interval)
         sequence+=1
         var m=meter.snapshot(sequence:sequence,apps:grants.contains("appsInfo") && !locked)
         m["type"]="sample"
         m["session"]=p.nonce
         m["seq"]=sequence
         m["time"]=Int(Date().timeIntervalSince1970*1000)
+        if !locked && !ephemeral {m["remote"]=remote.info}
         if !locked && !ephemeral && grants.contains("ai") {m["ai"]=usage.read()}
-        m["actions"]=locked ? [] : controls.actions(grants)
+        let actions=locked ? [] : controls.actions(grants)
+        m["actions"]=actions
+        if !locked {m["controlHints"]=Controls.hints(grants,actions:actions)}
         if !locked {controls.append(to:&m,grants:grants,seq:sequence)}
         // Bound images independently of the number of approved apps.
         for key in ["buttons","icons","art"] where m[key] != nil {

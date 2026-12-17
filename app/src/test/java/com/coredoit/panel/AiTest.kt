@@ -68,4 +68,18 @@ class AiTest {
         assertTrue(log.next(rows,125,false).isEmpty())
         assertTrue(log.next(rows.map{it.copy(delayed=true)},126,true).isEmpty())
     }
+    @Test fun independentWindows(){
+        val data=JSONObject("""{"claude":{"at":1000,"windows":[{"used":5,"minutes":300,"at":99},{"used":9,"minutes":10080,"at":100}]},
+            "codex":{"at":1000,"plan":"plus","credit":"12.3","windows":[{"used":1,"minutes":300},{"used":2,"minutes":300,"group":"spark"}]},
+            "grok":{"at":1000,"tokens":22,"planState":"unsupported"}}""")
+        val rows=aiReadings(data,1000)
+        assertEquals(100L, rows.first().limits.single().sampled)
+        assertEquals("plus",rows[1].plan)
+        assertTrue(rows[1].credit.contains("12.3"))
+        assertTrue(rows[2].reason.contains("미지원"))
+        val log=AiLog()
+        log.next(rows,1000,false)
+        assertEquals(setOf("claude/10080","codex/300","codex/spark/300"),log.series.keys)
+        assertTrue(aiReadings(data,1001).first().limits.isEmpty())
+    }
 }

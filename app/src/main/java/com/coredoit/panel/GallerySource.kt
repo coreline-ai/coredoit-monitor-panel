@@ -1,5 +1,9 @@
 package com.coredoit.panel
 
+import androidx.core.content.edit
+
+import androidx.core.net.toUri
+
 import android.content.*
 import android.graphics.ImageDecoder
 import android.net.Uri
@@ -19,7 +23,7 @@ internal class Album(private val prefs:SharedPreferences,val id:String) {
         return prefs.getString(profileKey(id,key),default) ?: default
     }
     fun set(key:String,value:Any) {
-        prefs.edit().putString(profileKey(id,key),value.toString()).apply()
+        prefs.edit { putString(profileKey(id,key),value.toString()) }
         revision++
     }
     fun flag(key:String,default:Boolean=false)=get(key).toBooleanStrictOrNull() ?: default
@@ -77,7 +81,7 @@ internal suspend fun scanGallery(cr:ContentResolver,s:Selection):Library=withCon
             photos[raw] = sample
             continue
         }
-        val root=Uri.parse(raw)
+        val root=raw.toUri()
         val queue=ArrayDeque<Uri>()
         queue.add(root)
         while(queue.isNotEmpty()) {
@@ -119,7 +123,7 @@ internal suspend fun scanGallery(cr:ContentResolver,s:Selection):Library=withCon
     val unique=if(!s.dedup) items else distinctImages(items) { photo ->
         val job=currentCoroutineContext()
         try {
-            cr.openInputStream(Uri.parse(photo.uri))?.use { stream ->
+            cr.openInputStream(photo.uri.toUri())?.use { stream ->
                 val hash=java.security.MessageDigest.getInstance("SHA-256")
                 val block=ByteArray(65536)
                 while(true) {
@@ -137,7 +141,7 @@ internal suspend fun scanGallery(cr:ContentResolver,s:Selection):Library=withCon
 
 internal suspend fun readPhoto(cr:ContentResolver,photo:Photo,size:Int)=withContext(Dispatchers.IO) {
     runCatching {
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(cr,Uri.parse(photo.uri))) { decoder,info,_ ->
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(cr,photo.uri.toUri())) { decoder,info,_ ->
             val scale=size.toFloat()/max(info.size.width,info.size.height)
             if(scale<1f) decoder.setTargetSize(max(1,(info.size.width*scale).toInt()),max(1,(info.size.height*scale).toInt()))
         }.asImageBitmap()

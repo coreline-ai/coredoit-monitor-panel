@@ -1,6 +1,8 @@
 """Read aggregate counters only. stdout is a strict, small wire DTO."""
 import concurrent.futures
 import json
+import fcntl
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -46,19 +48,60 @@ def claude(payload):
     return result
 
 
+def fresh_windows(data, now):
+    for item in data.get("windows", []):
+        stamp = item.get("at", data["at"])
+        w = window(item.get("used"), item.get("minutes"), item.get("reset"))
+        if (w and w["minutes"] in (300, 10080) and 0 <= now-stamp <= 900
+                and w.get("reset", now+1) > now):
+            yield dict(w, at=stamp)
+
+
+def remember(payload):
+    data = claude(payload)
+    now = data["at"]
+    sid = payload.get("session_id")
+    scope = [os.environ.get("CLAUDE_CONFIG_DIR", ""), sid]
+    key = hashlib.sha256(json.dumps(scope).encode()).hexdigest() if isinstance(sid, str) and sid else None
+    ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (ROOT / "usage.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            cache = json.loads(CACHE.read_text())
+        except (FileNotFoundError, ValueError):
+            cache = {}
+        sessions = cache.get("sessions", {})
+        previous = sessions.get(key, {}) if key else {}
+        merged = {w["minutes"]: w for w in fresh_windows(previous, now)}
+        for item in data["windows"]:
+            merged[item["minutes"]] = dict(item, at=now)
+        data["windows"] = list(merged.values())
+        if key:
+            sessions[key] = data
+        recent = sorted(((k, v) for k, v in sessions.items() if 0 <= now-v["at"] <= 900),
+                        key=lambda pair: pair[1]["at"], reverse=True)[:16]
+        atomic(CACHE, json.dumps(dict(data, sessions=dict(recent))))
+
+
 def capture():
     # Forward the original statusLine bytes unchanged, even on invalid input.
     raw = sys.stdin.buffer.read()
     try:
-        data = claude(json.loads(raw))
-        if data["windows"] or "contextTokens" in data:
-            atomic(CACHE, json.dumps(data))
-        else:
-            CACHE.unlink(missing_ok=True)
+        remember(json.loads(raw))
     except Exception:
         pass
     if "--forward" in sys.argv:
         sys.stdout.buffer.write(raw)
+    else:
+        try:
+            data = read_claude()
+            fields = [("5h" if w["minutes"] == 300 else "7d") + " " + str(w["used"]) + "%"
+                      for w in data.get("windows", [])]
+            if not fields and "contextTokens" in data:
+                fields.append(str(data["contextTokens"]) + " tokens")
+            print("Coredoit · " + (" · ".join(fields) or "waiting"))
+        except Exception:
+            pass
 
 
 def atomic(path, text):
@@ -69,7 +112,7 @@ def atomic(path, text):
     os.replace(out.name, path)
 
 
-def configure(undo):
+def configure(undo, standalone=False):
     config = HOME / ".claude/settings.json"
     original = config.read_text() if config.exists() else "{}"
     settings = json.loads(original)
@@ -80,49 +123,73 @@ def configure(undo):
     cmd = old.get("command", "")
     if undo:
         previous = json.loads(backup.read_text()).get("statusLine", {})
-        if cmd != wrapped(prefix, previous.get("command", "")):
+        if cmd not in (prefix, wrapped(prefix, previous.get("command", ""))):
             raise SystemExit("Status line changed; leaving it untouched")
         if previous:
             settings["statusLine"] = previous
         else:
             settings.pop("statusLine", None)
-        CACHE.unlink(missing_ok=True)
     else:
         if not isinstance(cmd, str) or old.get("type","command") != "command":
             raise SystemExit("Unsupported status line")
-        if cmd.startswith(prefix):
-            if not backup.exists():
-                raise SystemExit("Missing backup")
-            atomic(here, Path(__file__).read_text())
-            return
-        if backup.exists() and json.loads(backup.read_text()).get("statusLine", {}) != old:
-            raise SystemExit("Existing backup differs; refusing to overwrite")
-        if not backup.exists():
+        if backup.exists():
+            previous = json.loads(backup.read_text()).get("statusLine", {})
+            if cmd in (prefix, wrapped(prefix, previous.get("command", ""))):
+                cmd = previous.get("command", "")
+            elif previous != old:
+                raise SystemExit("Status line changed; leaving it untouched")
+        elif cmd.startswith(prefix):
+            raise SystemExit("Missing backup")
+        else:
             atomic(backup, original)
         atomic(here, Path(__file__).read_text())
-        settings["statusLine"] = dict(old, type="command", command=wrapped(prefix,cmd))
-    if config.exists() and config.read_text() != original:
+        target = prefix if standalone else wrapped(prefix, cmd)
+        if target == old.get("command"):
+            return
+        settings["statusLine"] = dict(old, type="command", command=target)
+    if (config.read_text() if config.exists() else "{}") != original:
         raise SystemExit("Settings changed")
     atomic(config, json.dumps(settings, ensure_ascii=False, indent=2) + "\n")
+    if undo:
+        CACHE.unlink(missing_ok=True)
 
 
 def wrapped(prefix, original):
     return prefix + (" --forward | (\n" + original + "\n)" if original else "")
 
 
+def hook_ready():
+    try:
+        command = json.loads((HOME / ".claude/settings.json").read_text())["statusLine"]["command"]
+        return command.startswith(PY + ' -I "$HOME/.coredoit-panel/usage.py" capture') and (ROOT / "usage.py").is_file()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def read_claude():
     if not CACHE.exists():
-        return {"state":"waiting"}
+        return {"state":"waiting" if hook_ready() else "hook"}
     c = json.loads(CACHE.read_text())
     stamp = int(c["at"])
     if not 0 <= time.time()-stamp <= 900:
         return {"state":"old"}
-    out = report([window(w.get("used"),w.get("minutes"),w.get("reset")) for w in c["windows"][:2]])
+    out = report(list(fresh_windows(c, int(time.time()))))
     tokens=c.get("contextTokens")
     if type(tokens) is int and 0<tokens<2**53:
         out["contextTokens"]=tokens
+    if not out["windows"] and "contextTokens" not in out:
+        return {"state":"unsupported"}
     out["at"] = stamp
     return out
+
+
+def failure(message):
+    text = message.lower()
+    if "can't show your plan's usage" in text:
+        return "unsupported"
+    if any(term in text for term in ("not logged in", "not signed in", "unauthorized", "login required", "authentication required")):
+        return "auth"
+    return "error"
 
 
 def call(name, args, payload=""):
@@ -154,38 +221,79 @@ def call(name, args, payload=""):
                 deadline.cancel()
                 child.kill()
     r = subprocess.run([exe]+args, cwd=HOME, env=env, input=payload, text=True,
-                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=12,check=True)
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=12)
+    if r.returncode:
+        raise subprocess.CalledProcessError(r.returncode, args, stderr=r.stderr or r.stdout)
     return r.stdout
 
 
 def codex():
-    init = dict(method="initialize",id=1,params=dict(clientInfo=dict(name="coredoit_panel",version="5.0.1")))
+    init = dict(method="initialize",id=1,params=dict(clientInfo=dict(name="coredoit_panel",version="5.2.0")))
     query = dict(method="account/rateLimits/read",id=2,params={})
     payload = "".join(json.dumps(m)+"\n" for m in (init,dict(method="initialized"),query))
     for line in call("codex",["app-server","--listen","stdio://"],payload).splitlines():
         msg=json.loads(line)
         if msg.get("id")==2:
-            limits=msg["result"]["rateLimits"]
-            return report([window(v.get("usedPercent"),v.get("windowDurationMins"),v.get("resetsAt"))
-                           for k in ("primary","secondary") for v in [limits.get(k)] if isinstance(v,dict)])
+            if "error" in msg:
+                return {"state":failure(str(msg["error"]))}
+            return codex_report(msg["result"])
     return {"state":"error"}
 
 
+def codex_report(result):
+    buckets = result.get("rateLimitsByLimitId") or {}
+    main = buckets.get("codex") or result.get("rateLimits") or {}
+    output = report([])
+    plan = main.get("planType")
+    if plan in ("free", "go", "plus", "pro", "team", "business", "enterprise", "edu"):
+        output["plan"] = plan
+    credits = main.get("credits") or {}
+    balance = credits.get("balance")
+    if credits.get("unlimited") is True:
+        output["credit"] = "unlimited"
+    elif credits.get("hasCredits") is False:
+        output["credit"] = "none"
+    elif re.fullmatch(r"[0-9]{1,12}(?:[.][0-9]{1,8})?", str(balance)):
+        output["credit"] = str(balance)
+    elif credits.get("hasCredits") is True:
+        output["credit"] = "available"
+    # Never relay server-provided bucket labels, account ids or upsell text.
+    for group, limits in (("", main), ("spark",
+                                        buckets.get("codex_spark") or buckets.get("spark"))):
+        if not isinstance(limits, dict):
+            continue
+        for key in ("primary", "secondary"):
+            value = limits.get(key)
+            if isinstance(value, dict):
+                w = window(value.get("usedPercent"), value.get("windowDurationMins"), value.get("resetsAt"))
+                if w:
+                    output["windows"].append(dict(w, group=group) if group else w)
+    return output
+
+
 def grok():
+    reason = "format"
     try:
         plan = json.loads(call("grok",["usage","--json"]))
         w = window(plan.get("usedPercent"),plan.get("windowDurationMins"),plan.get("resetsAt"))
         if w:
             return report([w])
-    except (ValueError,subprocess.SubprocessError,AttributeError):
+    except subprocess.CalledProcessError as err:
+        reason = failure(err.stderr or "")
+        if reason == "auth":
+            return {"state":"auth"}
+    except subprocess.TimeoutExpired:
+        reason = "timeout"
+    except (ValueError, AttributeError):
         pass
     # A plan can be unavailable even for an authenticated CLI. Never infer
     # its limit from a single session. Retry transient failures once.
     try:
-        return grok_session()
+        result = grok_session()
     except (subprocess.TimeoutExpired,subprocess.CalledProcessError,ValueError,KeyError):
         time.sleep(1)
-        return grok_session()
+        result = grok_session()
+    return dict(result, planState=reason)
 
 
 def grok_session():
@@ -203,8 +311,10 @@ def grok_session():
 def safe(fn):
     try:
         return fn()
-    except subprocess.TimeoutExpired:
+    except (subprocess.TimeoutExpired, TimeoutError):
         return {"state":"timeout"}
+    except subprocess.CalledProcessError as err:
+        return {"state":failure(err.stderr or "")}
     except FileNotFoundError:
         return {"state":"missing"}
     except Exception:
@@ -214,8 +324,8 @@ def safe(fn):
 if __name__=="__main__":
     if sys.argv[1:] and sys.argv[1]=="capture":
         capture()
-    elif sys.argv[1:] in (["install"],["restore"]):
-        configure(sys.argv[1]=="restore")
+    elif sys.argv[1:] in (["install"],["restore"],["standalone"]):
+        configure(sys.argv[1]=="restore", sys.argv[1]=="standalone")
     else:
         with concurrent.futures.ThreadPoolExecutor(3) as pool:
             print(json.dumps(dict(zip(["claude","codex","grok"],pool.map(safe,[read_claude,codex,grok])))))

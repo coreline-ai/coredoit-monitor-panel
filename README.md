@@ -1,9 +1,9 @@
 <div align="center">
   <a href="https://coredoit.com/"><img src="branding/logo.svg" width="76" height="76" alt="Coredoit"></a>
   <h1>Coredoit Panel</h1>
-  <p><kbd>v5.0.1</kbd> &nbsp; <kbd>Android 10+</kbd> &nbsp; <kbd>Kotlin</kbd> &nbsp; <kbd>Jetpack Compose</kbd> &nbsp; <kbd>Media3</kbd> &nbsp; <kbd>SwiftUI</kbd></p>
+  <p><kbd>v6.2.0</kbd> &nbsp; <kbd>Android 10+</kbd> &nbsp; <kbd>Kotlin</kbd> &nbsp; <kbd>Jetpack Compose</kbd> &nbsp; <kbd>Media3</kbd> &nbsp; <kbd>SwiftUI</kbd></p>
   <p><strong>집에서 잠자던 태블릿에 다시 생명을 불어넣습니다.</strong><br>
-  한 대의 태블릿을 탁상시계, 디지털 액자, 음악 플레이어, 기기 상태 대시보드로 사용하세요.</p>
+  한 대의 태블릿을 탁상시계, 디지털 액자, 음악 플레이어, 기기 상태 대시보드, Mac용 트랙패드와 키보드로 사용하세요.</p>
   <p>
     <a href="#시작-이야기">시작 이야기</a> ·
     <a href="#기능별-화면">기능별 화면</a> ·
@@ -179,7 +179,21 @@ PC나 루팅 없이 **대시보드**에서 충전 상태, 메모리, 저장공�
 
 ## Mac Companion
 
-**5.0.1 · AI 사용량**에서 Claude Code와 Codex의 지원 한도, Grok의 최근 세션 토큰을 확인할 수 있습니다. Mac의 이번 공유에서 AI 사용량을 허용하세요. 값이 없는 경우 대기 상태로 표시합니다. [설치·복원과 서비스별 한계](docs/mac-companion.md) · [개발 및 검증 기록](dev-plan/implement_20261215_202508.md)
+### 태블릿을 Mac 입력 장치로
+
+Mac Agent에서 등록된 태블릿에 마우스와 키보드를 개별 허용한 뒤 **Mac → 원격 입력**을 엽니다. 현재 활성 창에 입력되므로 먼저 대상 창을 확인하세요. 연결을 끊으면 입력 권한도 해제됩니다.
+
+| 트랙패드 | 키보드 |
+| --- | --- |
+| ![손가락으로 움직이는 트랙패드와 드래그 버튼](docs/remote-pad/pad62.png) | ![Mac 언어와 Caps Lock을 보여주는 한영 키보드](docs/remote-pad/keyboard62.png) |
+| **하이브리드** | **숫자 패드** |
+| ![분할 비율을 조절하는 패드와 단축키](docs/remote-pad/hybrid62.png) | ![숫자와 연산자를 Mac으로 전송하는 키패드](docs/remote-pad/numbers62.png) |
+
+입력 설정에서 키 높이와 간격을 바꾸고, 하이브리드 화면에서 자주 쓰는 단축키를 배치하세요. [연결과 입력 안내](docs/mac-companion.md) · [실기 검사 기록](dev-plan/implement_20261217_095620.md)
+
+### Mac 상태와 AI 사용량
+
+**AI 사용량**에서 Claude Code와 Codex의 지원 한도, Grok의 최근 세션 토큰을 확인할 수 있습니다. Mac의 이번 공유에서 AI 사용량을 허용하세요. 값이 없는 경우 대기 상태로 표시합니다. [설치·복원과 서비스별 한계](docs/mac-companion.md) · [개발 및 검증 기록](dev-plan/implement_20261215_202508.md)
 
 Mac 설정에서 프로세서, 메모리, 네트워크, 저장 공간의 위치와 너비를 바꿀 수 있습니다.
 
@@ -285,6 +299,7 @@ Mac 연동을 사용할 때만 연결된 Mac의 상태를 수신합니다. 로�
 | v3.0.0 | 갤러리에서 독립해 백그라운드에서도 재생되는 뮤직 플레이어를 만들었습니다. |
 | v3.1.0 | 앨범 표지가 화면 전체로 이어지는 플레이어와 다섯 가지 감상 스타일을 추가했습니다. |
 | v3.1.1 | 기본 사진 7장과 내장 음악 커버 4장을 담고, 사진의 색을 살리도록 전체 화면 배경을 조정했습니다. |
+| **v6.2.0** | Mac 원격 입력 4개 화면과 연결 진단, 단축키 편집, 입력 소스·Caps Lock 표시를 추가했습니다. |
 | **v5.0.1** | Claude 컨텍스트 토큰 표시, Grok 재시도, 한도 경고와 연결 복구를 개선했습니다. [P1~P3 결과](dev-plan/implement_20261216_073033.md) |
 | **v5.0.0** | AI 사용량과 초기화 알림, 전체 화면, Mac 카드 편집을 추가했습니다. |
 | **v4.3.0** | Mac 전체 화면, CPU·RAM 링과 송수신 그래프, 작업별 버튼 배치, 등록 Mac 재탐색과 절전 기능을 추가했습니다. |
@@ -294,16 +309,20 @@ Mac 연동을 사용할 때만 연결된 Mac의 상태를 수신합니다. 로�
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:assemblePersonal
-./gradlew :app:lintDebug
+./gradlew :app:lintPersonal
+bash mac-agent/test.sh
+bash mac-agent/build.sh
+bash mac-agent/package.sh
 ```
 
-| v5.0.1 · 버전 코드 21 | 검증 결과 |
+| v6.2.0 · 버전 코드 28 | 검증 결과 |
 | --- | --- |
-| JVM 단위 테스트 | **192개 통과** · 실패 및 건너뜀 없음 |
+| JVM 단위 테스트 | **219개 통과** · 실패 및 건너뜀 없음 |
 | 개인용 APK | 빌드 성공 · 필수 린트 검사 통과 |
-| Debug Lint | **오류 0개 · 경고 47개**. 로컬 인증서 검증 구현 관련 경고 1개가 포함됩니다. |
+| Personal Lint | **오류 0개 · 경고 10개**. 로컬 인증서 검증 구현 관련 경고 1개가 포함됩니다. |
 | Mac Agent · Apple Silicon | Swift 통신·서명·측정 테스트와 로컬 서명 빌드 통과. 외부 배포용 공증 미실시 |
-| IM-H842 · Android 14 | 5.0.0에서 Codex 한도와 Grok 세션 토큰 수신, AI 공유 해제·복구, 카드 편집 확인. 양쪽 4.3.0으로 Wi-Fi 재연결, GPU·디스크 I/O·앱 순위, 음량·음소거, 음악 정보와 일시정지, 권한 해제 확인. 사진 배경·세로 130%는 이전 Agent와 확인 |
+| IM-H842 · Android 14 | 6.2.0에서 USB 및 Wi-Fi 연결, 클릭·스크롤과 드래그 중 전송 단절 확인. [검사 결과](dev-plan/implement_20261217_095620.md) |
+| 이전 버전 기록 | 5.0.0에서 Codex 한도와 Grok 세션 토큰 수신, AI 공유 해제·복구, 카드 편집 확인. 양쪽 4.3.0으로 Wi-Fi 재연결, GPU·디스크 I/O·앱 순위, 음량·음소거, 음악 정보와 일시정지, 권한 해제 확인. 사진 배경·세로 130%는 이전 Agent와 확인 |
 
 5.0.0에서 8시간 동안 수집한 479개 표본 모두 TCP 연결이 확인됐습니다. 표본 사이의 단절이나 매초 수신 여부는 판정할 수 없습니다. 전력 소모와 발열, 블루투스 장치별 동작, 구형 Android에서의 전체 화면 재생은 추가 검증이 필요합니다. [측정 기준과 한계](docs/guide.md#측정-기준)를 참고하세요.
 

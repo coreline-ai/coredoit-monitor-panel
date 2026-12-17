@@ -106,13 +106,13 @@ fun Tile.defaultColor()=when(this){
         if(arrow) Glyph(Icons.Rounded.ChevronRight,p.muted,20)
     }
 }
-@Composable fun Choice(text:String,modifier:Modifier=Modifier,on:Boolean=false,icon:ImageVector?=null,click:()->Unit){
+@Composable fun Choice(text:String,modifier:Modifier=Modifier,on:Boolean=false,icon:ImageVector?=null,enabled:Boolean=true,click:()->Unit){
     Row(modifier.heightIn(min=44.dp).clip(RoundedCornerShape(14.dp))
         .background(if(on) p.accent.copy(alpha=.15f) else p.secondary)
-        .clickable(onClick=click).padding(horizontal=14.dp,vertical=8.dp),
+        .clickable(enabled=enabled,onClick=click).padding(horizontal=14.dp,vertical=8.dp),
         horizontalArrangement=Arrangement.spacedBy(7.dp,Alignment.CenterHorizontally),
         verticalAlignment=Alignment.CenterVertically) {
-        val c=if(on) p.accent else p.ink
+        val c=if(!enabled) p.muted.copy(alpha=.46f) else if(on) p.accent else p.ink
         if(icon!=null) Glyph(icon,c,19)
         Txt(text,14,c,weight=FontWeight.Medium)
     }

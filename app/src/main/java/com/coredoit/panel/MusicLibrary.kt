@@ -1,5 +1,7 @@
 package com.coredoit.panel
 
+import androidx.core.net.toUri
+
 import android.content.*
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -21,12 +23,12 @@ internal fun Song.matches(term:String)=listOf(title,artist,album,genre,folder,de
 private val Song.decodedUri get()=runCatching{java.net.URLDecoder.decode(uri,"UTF-8")}.getOrDefault(uri)
 
 private fun describe(ctx:Context,t:Track):Song {
-    val path=Uri.parse(t.uri).lastPathSegment.orEmpty()
+    val path=t.uri.toUri().lastPathSegment.orEmpty()
     val folder=path.substringBeforeLast('/',"").substringAfterLast('/').substringAfter(':')
     val base=Song(t.uri,t.title,folder=folder,format=t.title.substringAfterLast('.',"").uppercase())
     return runCatching {
         MediaMetadataRetriever().use { m ->
-            m.setDataSource(ctx,Uri.parse(t.uri))
+            m.setDataSource(ctx,t.uri.toUri())
             fun tag(k:Int)=m.extractMetadata(k).orEmpty()
             val extra=buildList {
                 add(base.format)

@@ -1,5 +1,7 @@
 package com.coredoit.panel
 
+import androidx.core.net.toUri
+
 import android.content.*
 import android.net.Uri
 import androidx.activity.compose.*
@@ -74,7 +76,7 @@ import kotlinx.coroutines.*
             Choice(if(deck.loading)"읽는 중…" else "새로고침"){deck.refresh()}
             }
         }
-        if(tab==1 && a.flag("showGallery")) a.choices("gallery","갤러리 진입 시",listOf("플레이어 유지","앨범 음악","무음","항상 선택"))
+        if(tab==1 && a.flag("showGallery")) a.Choices("gallery","갤러리 진입 시",listOf("플레이어 유지","앨범 음악","무음","항상 선택"))
         if(tab==3) MusicStats(deck,s,Modifier.weight(1f)) else if(tab==2) MusicSettings(deck,Modifier.weight(1f)) else if(tab==0) MusicArt(deck,s,Modifier.weight(1f)) else LibraryView(deck,Modifier.weight(1f)){tab=0;if(a.flag("autoFull",true)) expand()}
         if(tab==0) Transport(deck) else if(deck.song!=null) MiniMusic(s,onOpen={tab=0})
     }
@@ -127,7 +129,7 @@ import kotlinx.coroutines.*
         } else if(song!=null && song.uri.startsWith("content:")) value=withContext(Dispatchers.IO) {
             runCatching {
                 android.media.MediaMetadataRetriever().use { m ->
-                    m.setDataSource(ctx,Uri.parse(song.uri))
+                    m.setDataSource(ctx,song.uri.toUri())
                     m.embeddedPicture?.let { bytes ->
                         val opts=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
                         android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)
@@ -177,7 +179,7 @@ import kotlinx.coroutines.*
                     item {Txt(if(k=="songs")"개별 파일" else "폴더",15,p.accent)}
                     items(a.list(k)){ uri->
                         Row(verticalAlignment=Alignment.CenterVertically){
-                            Txt(Uri.parse(uri).lastPathSegment.orEmpty(),15,p.ink,Modifier.weight(1f))
+                            Txt(uri.toUri().lastPathSegment.orEmpty(),15,p.ink,Modifier.weight(1f))
                             Key(Icons.Rounded.Close,"목록에서 해제"){
                                 a.save(k,a.list(k)-uri)
                                 Albums(ctx.getSharedPreferences("gallery",0),ctx.getSharedPreferences("player",0)).releaseUnused(ctx.contentResolver,listOf(uri))

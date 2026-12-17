@@ -1,7 +1,8 @@
 package com.coredoit.panel
 
+import androidx.core.net.toUri
+
 import android.content.*
-import android.net.Uri
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
@@ -32,7 +33,7 @@ private val labels=listOf("시계","날짜","배터리","충전 상태","온도"
     val first=photos.firstOrNull()
     val image by produceState<ImageBitmap?>(null,first){ value=first?.let{ readPhoto(cr,it,900) } }
     Plate {
-        choices("style","화면 스타일",listOf("액자","시계","모니터링","분할"),1)
+        Choices("style","화면 스타일",listOf("액자","시계","모니터링","분할"),1)
         Spacer(Modifier.height(10.dp))
         Box(Modifier.fillMaxWidth().aspectRatio(1.75f).clip(MaterialTheme.shapes.medium).background(Color.Black)){
             GalleryLayout(a,s.data,first,1,photos.size,true) {
@@ -45,15 +46,15 @@ private val labels=listOf("시계","날짜","배터리","충전 상태","온도"
         }
         if(number("style",1)!=0){
             Spacer(Modifier.height(8.dp))
-            toggle("details","정보 표시 설정")
+            Toggle("details","정보 표시 설정")
             if(flag("details")){
                 val style=number("style",1)
-                labels.forEachIndexed { i,label->toggle("info-$style-$i",label,defaultInfo(style,i)) }
-                choices("position","위치",listOf("좌상","우상","좌하","우하"))
-                choices("font","크기",listOf("작게","보통","크게"),1)
-                choices("color","글자색",listOf("흰색","검정","민트","금색"))
-                toggle("shadow","글자 그림자",true)
-                toggle("shift","5분마다 위치 이동")
+                labels.forEachIndexed { i,label->Toggle("info-$style-$i",label,defaultInfo(style,i)) }
+                Choices("position","위치",listOf("좌상","우상","좌하","우하"))
+                Choices("font","크기",listOf("작게","보통","크게"),1)
+                Choices("color","글자색",listOf("흰색","검정","민트","금색"))
+                Toggle("shadow","글자 그림자",true)
+                Toggle("shift","5분마다 위치 이동")
                 Txt("글자 불투명도",14,p.muted)
                 Slider(number("opacity",100).toFloat(),{set("opacity",it.toInt())},valueRange=20f..100f)
                 Txt("배경 불투명도",14,p.muted)
@@ -71,7 +72,7 @@ private val labels=listOf("시계","날짜","배터리","충전 상태","온도"
     val cr=LocalContext.current.contentResolver
     val taken by produceState<String?>(null,photo,show(9)) {
         value=if(show(9) && photo!=null) withContext(Dispatchers.IO) {
-            runCatching { cr.openInputStream(Uri.parse(photo.uri))?.use {
+            runCatching { cr.openInputStream(photo.uri.toUri())?.use {
                 ExifInterface(it).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)?.take(10)?.replace(':','.')
             } }.getOrNull()
         } else null

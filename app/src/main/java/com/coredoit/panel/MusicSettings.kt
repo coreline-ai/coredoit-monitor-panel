@@ -28,9 +28,9 @@ import kotlin.math.roundToInt
                     Choice(when(n){0->"끄기";1->"곡 종료";2->"앨범 종료";else->"${n}분"}){d.transitions.sleep(n)}
                 }
             }
-            a.choices("speed","재생 속도",listOf("0.5×","0.75×","1×","1.25×","1.5×","2×"),2)
-            a.toggle("skip","무음 구간 건너뛰기")
-            a.toggle("normalize","음량 평준화")
+            a.Choices("speed","재생 속도",listOf("0.5×","0.75×","1×","1.25×","1.5×","2×"),2)
+            a.Toggle("skip","무음 구간 건너뛰기")
+            a.Toggle("normalize","음량 평준화")
             scale("크로스페이드","fade",0,10,"초")
             Txt("0초는 기본 연속 재생입니다. 겹쳐 재생은 정속·순차 재생, 충분히 긴 곡에서 작동하며 곡·앨범 종료 예약 중에는 쉽니다.",13,p.muted,lines=4)
         }

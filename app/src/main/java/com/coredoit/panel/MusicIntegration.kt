@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 
 internal fun galleryPolicy(active:Boolean,choice:Int)=if(active) choice else if(choice==2) 2 else 1
 
-@Composable internal fun GalleryAudio(s:BoardState,a:Album,paused:Boolean,muted:Boolean,controls:Boolean):String? {
+@Composable internal fun galleryAudio(s:BoardState,a:Album,paused:Boolean,muted:Boolean,controls:Boolean):String? {
     val d=MusicHub.current
     val ctx=LocalContext.current
     val prefs=remember{Album(ctx.getSharedPreferences("player",0),"music")}
@@ -59,5 +59,5 @@ internal fun galleryPolicy(active:Boolean,choice:Int)=if(active) choice else if(
     if(policy==0 && d!=null && controls) Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter){
         MiniMusic(s,Modifier.safeDrawingPadding().padding(12.dp).widthIn(max=480.dp))
     }
-    return if(policy==1 && a.flag("music") && d?.playing!=true) GallerySound(a,s.options.rules,paused,muted) else null
+    return if(policy==1 && a.flag("music") && d?.playing!=true) gallerySound(a,s.options.rules,paused,muted) else null
 }

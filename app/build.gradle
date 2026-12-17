@@ -12,8 +12,8 @@ android {
         applicationId = 'com.coredoit.panel'
         minSdk = 29
         targetSdk = 36
-        versionCode = 21
-        versionName = '5.0.1'
+        versionCode = 28
+        versionName = '6.2.0'
     }
     buildTypes {
         // Local, optimized install builds use the same key as the debug build.

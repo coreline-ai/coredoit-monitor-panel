@@ -66,6 +66,7 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun Panel(model:PanelModel){
     val activity=LocalContext.current as MainActivity
+    val exportRemoteDiagnostics=rememberRemoteExport()
     val mac=remember(activity){androidx.lifecycle.ViewModelProvider(activity)[MacSession::class.java]}
     DisposableEffect(activity) {
         val observer=object:androidx.lifecycle.DefaultLifecycleObserver {
@@ -100,6 +101,7 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
     var macOnline by remember { mutableStateOf(mac.live) }
     fun navigate(target:Page) {
         mac.focus=false
+        mac.remoteOpen=false
         macState=MacRoute()
         macOnline=mac.live
         nightReturn=false
@@ -210,7 +212,9 @@ class BoardState(val model:PanelModel,val live:Live,val options:Options,val reco
             // same bottom area twice when both the IME and navigation bar are visible.
             val safe = WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility)
             val macSample=mac.sample
-            if(page==Page.Mac && mac.focus && macSample!=null){
+            if(page==Page.Mac && mac.remoteOpen && (macSample!=null || !mac.active)){
+                RemotePad(mac,exportRemoteDiagnostics)
+            } else if(page==Page.Mac && mac.focus && macSample!=null){
                 MacFocus(state,mac,macSample)
             } else if(page==Page.Music && fullMusic) {
                 FullPlayer(state,MusicHub.get(activity)){fullMusic=false}

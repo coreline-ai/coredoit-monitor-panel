@@ -12,5 +12,9 @@ mkdir -p "$app/Contents/Resources"
 cp mac-agent/usage.py "$app/Contents/Resources/"
 cp mac-agent/Info.plist "$app/Contents/"
 swiftc -module-cache-path build/swift-cache -target "$(uname -m)-apple-macos13.0" -O mac-agent/Sources/*.swift -o "$app/Contents/MacOS/PanelAgent"
-codesign --force -s - "$app"
+if [[ -n "${DEVELOPER_ID_APPLICATION:-}" ]]; then
+    codesign --force --options runtime --timestamp -s "$DEVELOPER_ID_APPLICATION" "$app"
+else
+    codesign --force -s - "$app"
+fi
 codesign --verify --strict "$app"
