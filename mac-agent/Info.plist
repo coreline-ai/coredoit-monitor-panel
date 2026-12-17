@@ -4,8 +4,8 @@
 <key>CFBundleName</key><string>Coredoit Mac Agent</string>
 <key>CFBundleExecutable</key><string>PanelAgent</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>30</string>
-<key>CFBundleShortVersionString</key><string>6.2.2</string>
+<key>CFBundleVersion</key><string>31</string>
+<key>CFBundleShortVersionString</key><string>6.2.3</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSLocalNetworkUsageDescription</key><string>같은 네트워크의 태블릿에 Mac 상태를 공유합니다.</string>

@@ -93,3 +93,21 @@ internal fun macSocket(host:String,pin:String,listener:(()->String)->WebSocketLi
         .pingInterval(6,TimeUnit.SECONDS).build()
     return client.newWebSocket(Request.Builder().url("wss://$host:$MAC_PORT/").build(),listener {trust.verifiedPin})
 }
+
+// No device proof or remote input is sent on a standby path. Only switch
+// after loopback presents the enrolled Mac's certificate.
+internal fun registeredUsbAvailable(pin:String):Boolean {
+    if(pin.length!=64)return false
+    return runCatching {
+        Socket().use { tcp ->
+            tcp.connect(java.net.InetSocketAddress(USB_HOST,MAC_PORT),400)
+            tcp.soTimeout=900
+            val trust=MacTrust(pin)
+            val ssl=SSLContext.getInstance("TLS").apply{init(null,arrayOf(trust),null)}
+            (ssl.socketFactory.createSocket(tcp,USB_HOST,MAC_PORT,true) as javax.net.ssl.SSLSocket).use {
+                it.startHandshake()
+                trust.verifiedPin==pin
+            }
+        }
+    }.getOrDefault(false)
+}

@@ -69,7 +69,7 @@ import java.util.Locale
                     Txt("연결 진단",20,p.ink,Modifier.weight(1f),FontWeight.Bold)
                     Txt((if(stats.usb)"USB" else "Wi-Fi")+if(link.live)" 연결됨" else " 대기 중",
                         14,if(link.live)tint(mint) else tint(orange))
-                    if(link.live && !stats.usb && !running && !remote.measuring)
+                    if(link.transport!=MacTransport.WIFI && link.live && !stats.usb && !running && !remote.measuring)
                         TextButton(onClick={close();link.connectUsb()}){
                             Icon(Icons.Rounded.Usb,null)
                             Text("USB로 전환")

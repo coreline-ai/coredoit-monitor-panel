@@ -119,4 +119,17 @@ class MacTest {
         assertFalse(macCandidate("8.8.8.8","10.1.1.4"))
         assertTrue(macCandidate("10.1.1.5","10.1.1.4"))
     }
+    @Test fun automaticTransportAlternatesAndRefreshes(){
+        val wifi="192.168.1.10"
+        val auto=MacTransport.AUTO
+        assertEquals(wifi,auto.next(USB_HOST,wifi,1))
+        assertEquals(USB_HOST,auto.next(wifi,wifi,2))
+        assertNull(auto.next(USB_HOST,wifi,3))
+        for(bad in listOf("",USB_HOST,"8.8.8.8","10.0.300.1"))assertNull(auto.next(USB_HOST,bad,1))
+        assertFalse(MacTransport.WIFI.allows(USB_HOST))
+        assertFalse(MacTransport.USB.allows(wifi))
+        assertTrue(auto.allows(wifi) && auto.allows(USB_HOST))
+        assertEquals(USB_HOST,MacTransport.USB.next(USB_HOST,wifi,1))
+        assertEquals(wifi,MacTransport.WIFI.next(wifi,wifi,1))
+    }
 }

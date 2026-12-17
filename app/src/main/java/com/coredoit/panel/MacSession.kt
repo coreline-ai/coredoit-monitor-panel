@@ -90,6 +90,32 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
 
     val stability=StabilityRun(remote)
 
+    val transport get()=MacTransport.values().firstOrNull{it.name==settings.get("transport")} ?: MacTransport.AUTO
+    private val wifiHost get()=prefs.getString("wifiHost","").orEmpty()
+    private var previousPath=""
+    private var usbCheck:Job?=null
+    private var nextUsbCheck=0L
+    fun selectTransport(mode:MacTransport){
+        if(mode==transport)return
+        settings.set("transport",mode.name)
+        if(!paired)return
+        if(mode==MacTransport.USB || !macAddress(host))host=USB_HOST
+        if(mode==MacTransport.WIFI && host==USB_HOST)host=wifiHost.ifEmpty{USB_HOST}
+        if(active)connect()
+    }
+    private fun checkUsb(now:Long) {
+        if(transport!=MacTransport.AUTO || host==USB_HOST || !paired || sleeping ||
+            now<nextUsbCheck || usbCheck?.isActive==true)return
+        nextUsbCheck=now+3000
+        val current=socket ?: return
+        val enrolled=pin
+        usbCheck=viewModelScope.launch {
+            val valid=withContext(Dispatchers.IO){registeredUsbAvailable(enrolled)}
+            if(valid && current===socket && active && !sleeping && transport==MacTransport.AUTO){
+                failed("등록된 USB 연결 확인")
+            }
+        }
+    }
     fun resume() {
         if (paired && (armed || !suspendedByUser && settings.flag("reconnect")) && !active) connect()
     }
@@ -99,6 +125,7 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
         armed=restore
     }
     private fun clearData() {
+        usbCheck?.cancel()
         stability.stop("연결 종료")
         remote.update(null)
         remote.diagnostics.connected(false,host=="127.0.0.1")
@@ -130,6 +157,7 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
     }
     fun detach() {suspendedByUser=true;disconnect()}
     private fun disconnect() {
+        previousPath=""
         focus=false
         active=false
         armed=false
@@ -144,8 +172,9 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
     }
     fun forget() {
         disconnect()
-        prefs.edit { remove("pin");remove("host") }
+        prefs.edit { remove("pin");remove("host");remove("wifiHost") }
         settings.set("reconnect",false)
+        settings.set("transport",MacTransport.AUTO.name)
         paired=false
         lastIssue=""
         runCatching { eraseMacKey() }
@@ -153,10 +182,10 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
     }
     override fun onCleared() {disconnect()}
 
-    private suspend fun rediscover() {
-        val manager=getApplication<Application>().getSystemService(android.net.nsd.NsdManager::class.java) ?: return
+    private suspend fun rediscover(exclude:String=host):String? {
+        val manager=getApplication<Application>().getSystemService(android.net.nsd.NsdManager::class.java) ?: return null
         val result=CompletableDeferred<String>()
-        val search=MacDiscovery(manager,pin.take(12)) { if(macCandidate(it,host)) result.complete(it) }
+        val search=MacDiscovery(manager,pin.take(12)) { if(macCandidate(it,exclude)) result.complete(it) }
         val lock=runCatching {
             getApplication<Application>().getSystemService(android.net.wifi.WifiManager::class.java)
                 ?.createMulticastLock("coredoit-rediscovery")?.apply{acquire()}
@@ -164,7 +193,7 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
         message="등록한 Mac 주소 검색 중"
         try {
             search.start()
-            withTimeoutOrNull(3500){result.await()}?.let {host=it}
+            return withTimeoutOrNull(2100){result.await()}
         } finally {search.stop();runCatching{lock?.release()}}
     }
     private var padActive=false
@@ -180,7 +209,11 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
     }
     fun connect(invite:MacInvite?=null) {
         if (invite!=null && paired && invite.pin!=pin) {message="등록한 Mac과 다릅니다";return}
+        if (paired && invite!=null && !transport.allows(invite.address)){
+            message="연결 방식 설정을 확인하세요";return
+        }
         if (invite!=null) host=invite.address
+        if(paired && transport==MacTransport.USB)host=USB_HOST
         if (!macAddress(host)) {message="같은 네트워크의 IPv4 주소를 입력하세요";return}
         disconnect()
         suspendedByUser=false
@@ -189,10 +222,16 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
         retry=0
         loop=viewModelScope.launch {
             while (isActive && active) {
-                runCatching {attempt(invite)}.onFailure {failed("Mac 연결 준비 실패")}
+                if(paired && transport==MacTransport.WIFI && host==USB_HOST){
+                    val address=wifiHost.takeIf{macCandidate(it,USB_HOST)} ?: rediscover()
+                    if(address==null){message="등록된 Mac Wi-Fi 대기 중";delay(1500);continue}
+                    host=address
+                }
+                runCatching {attempt(if(paired)null else invite)}.onFailure {failed("Mac 연결 준비 실패")}
                 while (isActive && socket!=null) {
-                    delay(1000)
+                    delay(500)
                     val now=SystemClock.elapsedRealtime()
+                    checkUsb(now)
                     if (sleeping && socket!=null && sample==null && opened+12000L<now) {
                         failed("Mac 깨어나기 대기 중")
                     } else if (sample!=null) {
@@ -201,6 +240,14 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
                         stale=now-last>=macStaleMs(adaptive,interval)
                         if (seconds>=(if(adaptive) interval else 1)+9) failed("응답 없음")
                     } else if (now-opened > if (paired) 12000L else 120000L) failed("연결 시간 초과")
+                }
+                if(!active)break
+                if(paired && !sleeping && transport==MacTransport.AUTO){
+                    val next=transport.next(host,wifiHost,++retry)
+                    message=if(next==USB_HOST)"USB 연결 확인 중" else "등록된 Mac Wi-Fi 확인 중"
+                    delay(if(retry<3)250L else 1000L)
+                    host=next ?: rediscover(USB_HOST) ?: USB_HOST
+                    continue
                 }
                 val policy=if(paired && active)
                     macRetry(++retry,host=="127.0.0.1",sleeping,settings.flag("reconnect")) else null
@@ -212,7 +259,7 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
                     "USB 연결 대기 중 · 케이블을 연결하면 자동으로 다시 시도합니다"
                     else lastIssue+" · "+(policy.waitMs/1000)+"초 후 재시도"
                 delay(policy.waitMs)
-                if(policy.search) rediscover()
+                if(policy.search) rediscover()?.let{host=it}
             }
         }
     }
@@ -311,14 +358,24 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
         if (ready.isNotEmpty()) finish()
     }
     private fun finish() {
-        prefs.edit { putString("pin",candidate);putString("host",host) }
+        prefs.edit {
+            putString("pin",candidate);putString("host",host)
+            if(host!=USB_HOST) putString("wifiHost",host)
+        }
         paired=true
         code=""
         probe(SystemClock.elapsedRealtime())
         message="승인됨 · 첫 데이터 대기 중"
     }
     private fun update(m:JSONObject) {
-        if(sample==null)remote.diagnostics.connected(true,host=="127.0.0.1")
+        if(sample==null){
+            val path=if(host==USB_HOST)"USB" else "Wi-Fi"
+            remote.diagnostics.connected(true,host==USB_HOST)
+            if(previousPath.isNotEmpty() && previousPath!=path && settings.flag("routeNotice",true)){
+                android.widget.Toast.makeText(getApplication<Application>(),"Mac · $path 연결로 전환",android.widget.Toast.LENGTH_SHORT).show()
+            }
+            previousPath=path
+        }
         remote.update(m.optJSONObject("remote"))
         val now=SystemClock.elapsedRealtime()
         if (last>0 && now-last>=macStaleMs(adaptive,interval)) {history=emptyList();traffic=emptyList();alerts=MacAlerts()}

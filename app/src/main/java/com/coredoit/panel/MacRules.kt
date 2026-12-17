@@ -111,3 +111,20 @@ internal fun macRetry(attempt:Int,usb:Boolean,asleep:Boolean,keep:Boolean):MacRe
     return MacRetry(wait,!usb && attempt%3==1)
 }
 internal fun macCandidate(ip:String,failed:String)=ip!="127.0.0.1" && ip!=failed && macAddress(ip)
+
+internal const val USB_HOST="127.0.0.1"
+internal enum class MacTransport(val label:String) {
+    AUTO("자동 · USB 우선"), USB("USB 전용"), WIFI("Wi-Fi 전용");
+    fun allows(address:String)=macAddress(address) && when(this){
+        AUTO -> true
+        USB -> address==USB_HOST
+        WIFI -> address!=USB_HOST
+    }
+    fun next(failed:String,cached:String,attempt:Int):String?=when {
+        this==USB -> USB_HOST
+        this==WIFI -> failed.takeIf{allows(it)}
+        failed!=USB_HOST -> USB_HOST
+        attempt==1 && macCandidate(cached,USB_HOST) -> cached
+        else -> null // discover using the paired certificate fingerprint
+    }
+}
