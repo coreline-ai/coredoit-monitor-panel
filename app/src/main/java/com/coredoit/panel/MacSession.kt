@@ -298,14 +298,25 @@ internal class MacSession(app:Application):AndroidViewModel(app) {
                         active=false
                         sleeping=false
                     }
-                    failed(if(invalid)"Mac 인증서 확인 실패 · 등록 기기를 확인하세요"
-                        else "보안 연결 실패 · Mac 공유 시작 및 키체인 승인 상태를 확인하세요")
-                } else failed(when {
-                    host=="127.0.0.1" -> "Mac 공유와 USB 자동 복구 기기 선택을 확인하세요"
-                    t is java.net.SocketTimeoutException -> "시간 초과 · 같은 네트워크와 방화벽을 확인하세요"
-                    t is java.net.ConnectException -> "Mac 주소와 공유 시작 상태를 확인하세요"
-                    else -> "Agent 공유와 초대 상태를 확인하세요"
-                })
+                    if(invalid){
+                        failed("Mac 인증서 확인 실패 · 등록 기기를 확인하세요")
+                        return@dispatch
+                    }
+                }
+                val app=getApplication<Application>()
+                val usb=host==USB_HOST
+                val cable=if(usb)runCatching {
+                    val state=app.registerReceiver(null,android.content.IntentFilter("android.hardware.usb.action.USB_STATE"))
+                    state?.takeIf{it.hasExtra("connected")}?.getBooleanExtra("connected",false)
+                }.getOrNull() else null
+                val wifi=if(!usb)runCatching {
+                    val cm=app.getSystemService(android.net.ConnectivityManager::class.java)
+                    val caps=cm?.getNetworkCapabilities(cm.activeNetwork)
+                    if(caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)==true ||
+                        caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)==true)null
+                    else caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ?: false
+                }.getOrNull() else null
+                failed(macLinkIssue(usb,cable,wifi,t))
             }
             override fun onMessage(webSocket:WebSocket,text:String)=dispatch(webSocket){
                 val m=macPacket(text) ?: error("version")

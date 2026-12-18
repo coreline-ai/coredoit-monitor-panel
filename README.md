@@ -9,7 +9,7 @@
     <a href="https://agitoolslab.com/projects/coredoit-panel/"><strong>소개 페이지 바로가기 ↗</strong></a> &nbsp;·&nbsp;
     <a href="https://agitoolslab.com/projects/coredoit-panel/showcase/"><strong>쇼케이스 보기 ↗</strong></a>
   </p>
-  <p><kbd>v6.2.3</kbd> &nbsp; <kbd>Android 10+</kbd> &nbsp; <kbd>Kotlin</kbd> &nbsp; <kbd>Jetpack Compose</kbd> &nbsp; <kbd>Media3</kbd> &nbsp; <kbd>SwiftUI</kbd></p>
+  <p><kbd>v6.2.4</kbd> &nbsp; <kbd>Android 10+</kbd> &nbsp; <kbd>Kotlin</kbd> &nbsp; <kbd>Jetpack Compose</kbd> &nbsp; <kbd>Media3</kbd> &nbsp; <kbd>SwiftUI</kbd></p>
   <p><strong>집에서 잠자던 태블릿에 다시 생명을 불어넣습니다.</strong><br>
   한 대의 태블릿을 탁상시계, 디지털 액자, 음악 플레이어, 기기 상태 대시보드, Mac용 트랙패드와 키보드로 사용하세요.</p>
   <p>
@@ -188,6 +188,10 @@ PC나 루팅 없이 **대시보드**에서 충전 상태, 메모리, 저장공�
 
 ## Mac Companion
 
+### Mac 내부 설치와 자동 복구
+
+외장 SSD를 분리해도 앱을 사용할 수 있도록 Mac Agent는 **응용 프로그램** 폴더에 설치하세요. 빌드 후 저장소 루트에서 `bash mac-agent/install.sh --install`을 실행합니다. 로그인 시 실행과 비정상 종료 복구는 `bash mac-agent/install.sh --enable`로 켭니다. 등록 후 시작 옵션에서 **마지막 공유 방식으로 재개**를 켜면 읽기 전용으로 다시 연결합니다. [설치 및 해제 안내](docs/mac-companion.md)
+
 ### USB와 Wi-Fi 자동 전환
 
 **자동 · USB 우선**을 선택하면 케이블을 뽑아도 같은 네트워크의 등록된 Mac에 Wi-Fi로 다시 연결합니다. 케이블을 다시 꽂으면 Mac 인증서를 확인한 뒤 USB로 돌아옵니다.
@@ -328,6 +332,7 @@ Mac 연동을 사용할 때만 연결된 Mac의 상태를 수신합니다. 로�
 | v3.0.0 | 갤러리에서 독립해 백그라운드에서도 재생되는 뮤직 플레이어를 만들었습니다. |
 | v3.1.0 | 앨범 표지가 화면 전체로 이어지는 플레이어와 다섯 가지 감상 스타일을 추가했습니다. |
 | v3.1.1 | 기본 사진 7장과 내장 음악 커버 4장을 담고, 사진의 색을 살리도록 전체 화면 배경을 조정했습니다. |
+| **v6.2.4** | Mac 내부 설치, 로그인 실행, 비정상 종료 복구와 태블릿 연결 오류 안내를 추가했습니다. [검증 결과](docs/remote-pad/verification-624.md) |
 | **v6.2.3** | 등록된 Mac의 USB·Wi-Fi 자동 전환, 연결 방식 선택, 전환 알림을 추가했습니다. [실기 검증](docs/remote-pad/verification-623.md) |
 | **v6.2.2** | 한쪽 손가락 고정 확대·축소와 스크롤을 구분하고 Wi-Fi 지연 시 대기 요청 수를 제한합니다. [검증 기록](docs/remote-pad/verification-622.md) |
 | **v6.2.1** | USB 자동 복구, 한 번에 다시 연결, Wi-Fi 연결 대기 중 USB 전환을 추가했습니다. [점검 기록](dev-plan/implement_20261217_103506.md) |
@@ -347,16 +352,16 @@ bash mac-agent/build.sh
 bash mac-agent/package.sh
 ```
 
-| v6.2.3 · 버전 코드 31 | 검증 결과 |
+| v6.2.4 · 버전 코드 32 | 검증 결과 |
 | --- | --- |
-| JVM 단위 테스트 | **228개 통과** · 실패 및 건너뜀 없음 |
+| JVM 단위 테스트 | **229개 통과** · 실패 및 건너뜀 없음 |
 | 개인용 APK | 빌드 성공 · 필수 린트 검사 통과 |
 | Personal Lint | **오류 0개 · 경고 10개**. 로컬 인증서 검증 구현 관련 경고 1개가 포함됩니다. |
-| Mac Agent · Apple Silicon | 6.2.3 개인용 패키지의 로컬 서명 및 ZIP 무결성 확인. Apple 공증 미실시 |
+| Mac Agent · Apple Silicon | 6.2.4 개인용 패키지의 로컬 서명 및 ZIP 무결성 확인. Apple 공증 미실시 |
 | IM-H842 · Android 14 | 태블릿 6.2.3과 Mac Agent 6.2.2에서 케이블 분리 후 Wi-Fi 전환, 재연결 후 USB 복귀 확인 |
-| Wi-Fi 응답 시간 | 100회씩 세 번 측정해 300회 모두 응답. 각 회차의 p95는 40ms, 67ms, 74ms로 네트워크 환경에 따라 달라질 수 있습니다. |
-| USB 연결과 메모리 | 5분간 21개 표본 모두 연결됨. 태블릿 앱 메모리(PSS)는 약 7.5MiB 증가해 장기 추적이 필요합니다. |
-| 원격 입력 | 이번 버전에서 한글과 멀티터치의 Mac 실기 검사는 보류했습니다. [6.2.3 검증 기록](docs/remote-pad/verification-623.md) |
+| 6.2.3 Wi-Fi 응답 시간 | 100회씩 세 번 측정해 300회 모두 응답. 각 회차의 p95는 40ms, 67ms, 74ms로 네트워크 환경에 따라 달라질 수 있습니다. |
+| 6.2.3 USB 연결과 메모리 | 5분간 21개 표본 모두 연결됨. 태블릿 앱 메모리(PSS)는 약 7.5MiB 증가해 장기 추적이 필요합니다. |
+| 원격 입력 | 6.2.3에서 한글과 멀티터치의 Mac 실기 검사는 보류했습니다. [6.2.3 검증 기록](docs/remote-pad/verification-623.md) |
 | 6.2.0 입력 검사 | 6.2.0에서 USB 및 Wi-Fi 연결, 클릭·스크롤과 드래그 중 전송 단절 확인. [검사 결과](dev-plan/implement_20261217_095620.md) |
 | 이전 버전 기록 | 5.0.0에서 Codex 한도와 Grok 세션 토큰 수신, AI 공유 해제·복구, 카드 편집 확인. 양쪽 4.3.0으로 Wi-Fi 재연결, GPU·디스크 I/O·앱 순위, 음량·음소거, 음악 정보와 일시정지, 권한 해제 확인. 사진 배경·세로 130%는 이전 Agent와 확인 |
 

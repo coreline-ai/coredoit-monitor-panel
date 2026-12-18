@@ -121,6 +121,10 @@ import org.json.JSONObject
     }
     PairRow({ m->
         Section(if(link.active)"연결 확인" else "Mac 연결",Icons.Rounded.Link,m){
+            if(link.paired && link.lastIssue.isNotBlank()){
+                Txt(link.lastIssue,15,p.accent,lines=4)
+                Txt("Mac에서 공유 중인지 확인하세요. 자동 전환은 Agent가 실행 중일 때 동작합니다.",14,p.muted,lines=4)
+            }
             if(link.paired)TransportOptions(link)
             if(link.active){
                 if(link.code.isNotEmpty()) {
@@ -212,7 +216,7 @@ internal fun MacSession.summary():String? {
 
 @Composable internal fun MacOptions(link:MacSession){
     Section("연결 진단",Icons.Rounded.VerifiedUser) {
-        TransportOptions(link)
+        if(link.sample!=null)TransportOptions(link)
         val usb=link.host=="127.0.0.1"
         Txt((if(usb)"USB" else "로컬 네트워크")+"   ·   "+link.host+"   ·   "+link.message,15,p.ink,lines=3)
         if(link.live){

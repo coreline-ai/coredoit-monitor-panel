@@ -128,3 +128,19 @@ internal enum class MacTransport(val label:String) {
         else -> null // discover using the paired certificate fingerprint
     }
 }
+
+// Android can observe the USB data link, but cannot know whether adb reverse
+// exists or whether the Mac process is running.
+internal fun macLinkIssue(usb:Boolean,connected:Boolean?,wifi:Boolean?,error:Throwable):String {
+    val refused=error is java.net.ConnectException
+    return when {
+        usb && connected==false -> "USB 데이터 연결 없음 · 케이블과 USB 디버깅을 확인하세요"
+        usb && connected==true -> "USB 감지 · Mac Agent 연결 실패 · 앱 실행과 공유 시작, USB 자동 복구를 확인하세요"
+        usb -> "USB 경로 확인 필요 · Mac Agent 실행 및 USB 디버깅 승인을 확인하세요"
+        wifi==false -> "Wi-Fi 연결 없음 · 같은 네트워크에 연결하세요"
+        error is javax.net.ssl.SSLException -> "보안 연결 중단 · Mac Agent 공유와 키체인 승인을 확인하세요"
+        refused -> "Mac 연결 거부 · 응용 프로그램에서 Coredoit Mac Agent를 열고 공유를 시작하세요"
+        error is java.net.SocketTimeoutException -> "Mac 응답 시간 초과 · 주소와 네트워크, 방화벽을 확인하세요"
+        else -> "Mac 응답 없음 · Agent 실행과 로컬 네트워크 공유를 확인하세요"
+    }
+}

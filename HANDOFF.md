@@ -1,6 +1,6 @@
 # Coredoit Panel 개발 인수인계
 
-2026-12-17 기준 · `main` · Android 6.2.3(31) · Mac Agent 소스 6.2.3
+2026-12-17 · Android 6.2.4(32) · Mac Agent 6.2.4 · [내부 설치와 복구 검사](docs/remote-pad/verification-624.md)
 
 집에서 쓰지 않던 Android 태블릿을 다시 활용하는 프로젝트다. 태블릿만으로 시계, 액자, 음악 재생, 기기 상태 표시와 분석을 사용할 수 있다. Mac Companion은 선택 기능이다. [README](README.md)에서 실제 화면을, [사용 가이드](docs/guide.md)에서 기능별 조작을 확인할 수 있다.
 
@@ -57,8 +57,8 @@ bash mac-agent/package.sh
 | --- | --- |
 | 개인용 APK | `app/build/outputs/apk/personal/app-personal.apk` |
 | Android 결과 | `app/build/reports/tests/testDebugUnitTest/index.html`, `app/build/reports/lint-results-personal.html` |
-| Mac 앱 | `build/v6.2.3/Coredoit Mac Agent.app` · 같은 경로의 앱이 실행 중이면 빌드 전에 종료한다. |
-| 개인용 ZIP | `build/Coredoit-Panel-6.2.3-<아키텍처>.zip` · 패키지 스크립트가 버전, 서명, 압축 무결성을 검사하고 SHA-256을 출력한다. |
+| Mac 앱 | `build/v6.2.4/Coredoit Mac Agent.app` · 같은 경로의 앱이 실행 중이면 빌드 전에 종료한다. |
+| 개인용 ZIP | `build/Coredoit-Panel-6.2.4-<아키텍처>.zip` · 패키지 스크립트가 버전, 서명, 압축 무결성을 검사하고 SHA-256을 출력한다. |
 
 빌드 결과물은 Git에 포함되지 않는다. 로컬 서명 앱은 Apple 공증을 받지 않았다. 준비 상태만 확인할 때는 `bash mac-agent/notarize.sh --check`를 사용한다. 기존 Mac에서는 Developer ID Application 인증서가 없어 제출하지 않았다.
 
@@ -86,9 +86,12 @@ adb -s "$SERIAL" shell am start -n com.coredoit.panel/.MainActivity
 Android 앱 서명 키, 태블릿의 Android Keystore 등록 키, Mac 키체인의 TLS 인증서는 서로 다른 용도다. Git 클론으로 키체인, 태블릿 등록, macOS 접근 권한, 개인 CLI 설정이 복제되지 않는다.
 
 ```bash
-version="$(plutil -extract CFBundleShortVersionString raw mac-agent/Info.plist)"
-open "build/v$version/Coredoit Mac Agent.app"
+bash mac-agent/install.sh --install
+bash mac-agent/install.sh --enable
+bash mac-agent/install.sh --status
 ```
+
+외장 SSD에서는 소스와 빌드 산출물만 다룬다. 실행은 내부 설치본을 사용한다. 등록 후 마지막 공유 방식 재개를 켜고 [복구 도구 안내](docs/mac-companion.md)를 확인한다.
 
 1. 기존 등록은 Mac 한 대와 태블릿 한 대 기준이다. 변경이 확정되면 이전 Mac에서 공유를 중지하고 [등록 해제 절차](docs/mac-companion.md)를 확인한다. 태블릿에서는 **Mac → 연결 해제 → 이 태블릿의 등록 정보 삭제**를 사용한다. 이전 Mac으로 돌아가려면 다시 등록해야 한다.
 2. 새 Mac에서 **로컬 네트워크 → 공유 시작 → 태블릿 초대**를 선택한다. 태블릿의 Mac Companion에서 QR 또는 같은 네트워크의 Wi-Fi 검색으로 연결하고 두 화면의 코드가 일치할 때만 양쪽에서 승인한다. 인증서 불일치는 연결 대상부터 확인한다.
@@ -123,7 +126,7 @@ Android 파일은 [Kotlin 소스 디렉터리](app/src/main/java/com/coredoit/pa
 
 | 순서 | 다음 작업 | 완료 판단 |
 | --- | --- | --- |
-| 1 | 새 Mac의 Agent 6.2.3과 태블릿 연결 | 코드 대조 후 대시보드 갱신, 케이블 분리·복귀 양방향, 전용 모드와 직접 해제 동작 확인 |
+| 1 | 새 Mac의 내부 Agent 6.2.4와 태블릿 연결 | 코드 대조 후 대시보드 갱신, 케이블 분리·복귀 양방향, 전용 모드와 직접 해제 동작 확인 |
 | 2 | 한글·멀티터치 실기 | 임시 문서에 ‘한글 확인’과 받침·영문 혼합을 전송해 원문 대조. 추가 제스처를 켜고 두 손가락 탭·스크롤·확대·축소 구분. 완료 후 두 입력 허용 해제 |
 | 3 | 무선 지연 재측정 | 원격 입력 → 연결 진단에서 100회씩 3회. 목표는 중앙값 50ms 이하, p95 100ms 이하. 직전 p95는 40·67·74ms였으며 환경에 따라 변동 |
 | 4 | 장시간 메모리 추적 | 6.2.3의 5분 표본 21개에서 연결 유지, 태블릿 PSS 약 7.5MiB 증가. 같은 화면과 주기로 장기 추세와 재시작·누락을 함께 확인 |

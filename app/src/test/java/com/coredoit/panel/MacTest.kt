@@ -132,4 +132,16 @@ class MacTest {
         assertEquals(USB_HOST,MacTransport.USB.next(USB_HOST,wifi,1))
         assertEquals(wifi,MacTransport.WIFI.next(wifi,wifi,1))
     }
+    @Test fun connectionHintsDoNotGuessAgentCrash(){
+        val refused=java.net.ConnectException()
+        val interrupted=javax.net.ssl.SSLHandshakeException("EOF")
+        assertTrue(macLinkIssue(true,true,null,interrupted).contains("USB 감지"))
+        assertTrue(macLinkIssue(false,null,true,interrupted).contains("보안 연결"))
+        assertTrue(macLinkIssue(true,false,null,refused).contains("케이블"))
+        assertTrue(macLinkIssue(true,true,null,refused).contains("USB 감지"))
+        assertTrue(macLinkIssue(true,null,null,refused).contains("경로 확인"))
+        assertTrue(macLinkIssue(false,null,false,refused).contains("Wi-Fi 연결 없음"))
+        assertTrue(macLinkIssue(false,null,true,refused).contains("공유를 시작"))
+        assertTrue(macLinkIssue(false,null,null,java.net.SocketTimeoutException()).contains("시간 초과"))
+    }
 }

@@ -17,13 +17,28 @@ Mac은 Xcode와 macOS 13 이상을 대상으로 한다. Android는 JDK 17 또는
 ```bash
 mac-agent/test.sh
 mac-agent/build.sh
-version="$(plutil -extract CFBundleShortVersionString raw mac-agent/Info.plist)"
-open "build/v$version/Coredoit Mac Agent.app"
+bash mac-agent/install.sh --install
+bash mac-agent/install.sh --enable
 ./gradlew :app:testDebugUnitTest :app:assemblePersonal :app:lintDebug
 mac-agent/package.sh
 ```
 
 Mac 앱은 빌드한 장비의 CPU 아키텍처로 만들어진다. Android APK는 `app/build/outputs/apk/personal/app-personal.apk`에 생성된다.
+
+## 6.2.4 내부 설치와 자동 복구
+
+외장 볼륨에서 앱을 직접 실행하면 볼륨이 사라질 때 프로세스도 중단될 수 있다. 설치 스크립트는 서명과 앱 식별자를 확인한 후 내부 `/Applications/Coredoit Mac Agent.app`에 복사한다. ZIP에서는 아래 명령의 `mac-agent/install.sh` 대신 `install.sh`를 사용한다. 관리자 계정으로 로그인한 일반 사용자 환경에서 실행하며 sudo를 사용하지 않는다.
+
+| 명령 | 동작 |
+| --- | --- |
+| `bash mac-agent/install.sh --install` | 실행 중인 기존 앱을 종료한 뒤 설치한다. 기존 앱이 있으면 사용자 라이브러리에 백업한다. |
+| `bash mac-agent/install.sh --enable` | 현재 사용자의 로그인 세션에 복구 서비스를 등록하고 내부 앱을 시작한다. 정상 종료 후 다시 시작할 때도 사용한다. |
+| `bash mac-agent/install.sh --status` | 실행 상태, 경로, 프로세스 번호와 시작 횟수를 확인한다. |
+| `bash mac-agent/install.sh --disable` | 관리 중인 앱을 종료하고 다음 로그인부터 복구 등록을 해제한다. 기기 페어링은 유지한다. |
+
+등록한 기기가 있으면 **시작 옵션 → 마지막 공유 방식으로 재개**를 켠다. 사용자별 LaunchAgent는 `~/Library/LaunchAgents/com.coredoit.panel.agent.recovery.plist`에 있다. 비정상 종료 시 macOS가 재시작하며 반복 실행은 제한된다. 앱의 **종료**는 즉시 재실행되지 않는다. **공유 중지**를 누르면 다시 공유 시작을 선택할 때까지 재개하지 않는다. 원격 입력과 제어 허용은 새 세션에서 다시 설정한다. 기존 로그인 항목은 이중 실행을 피하도록 복구 모드에서 해제한다.
+
+태블릿의 **USB 감지 · Mac Agent 연결 실패**는 USB 신호가 있어도 서버 통신이 완료되지 않았다는 의미다. Mac에서 위 상태 명령을 확인하고 공유 상태, 키체인 승인, USB 자동 복구 대상 순으로 점검한다. USB 상태를 읽을 수 없는 기기에서는 일반 경로 안내를 표시한다. 인증서 오류가 표시되면 먼저 연결 대상과 서명을 확인한다.
 
 ## 5.0.1 변경 사항
 

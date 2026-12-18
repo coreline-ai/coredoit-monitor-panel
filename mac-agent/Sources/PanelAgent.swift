@@ -2,6 +2,12 @@ import SwiftUI
 import ServiceManagement
 import UniformTypeIdentifiers
 
+private let recoveryJob="com.coredoit.panel.agent.recovery"
+private var supervised:Bool { CommandLine.arguments.contains("--supervised") }
+private var installedRecovery:Bool {
+    FileManager.default.fileExists(atPath:NSHomeDirectory()+"/Library/LaunchAgents/"+recoveryJob+".plist")
+}
+
 final class AgentDelegate:NSObject,NSApplicationDelegate {
     let agent=Agent()
     private var window:NSWindow?
@@ -9,13 +15,16 @@ final class AgentDelegate:NSObject,NSApplicationDelegate {
     func applicationWillTerminate(_ notification:Notification) {agent.remote.stop()}
     func applicationDidFinishLaunching(_ notification:Notification) {
         let defaults=UserDefaults.standard
-        if !agent.paired.isEmpty && defaults.bool(forKey:"resumeSharing") {
+        if supervised && SMAppService.mainApp.status == .enabled {
+            try? SMAppService.mainApp.unregister()
+        }
+        if !agent.paired.isEmpty && defaults.bool(forKey:"resumeSharing") && !defaults.bool(forKey:"sharingPaused") {
             agent.lan=defaults.bool(forKey:"lastLAN")
             agent.start()
         }
         // A manual launch should surface the controls when sharing is off.
         if CommandLine.arguments.contains("--settings") ||
-            (!agent.running && SMAppService.mainApp.status != .enabled) {showSettings()}
+            (!agent.running && (!supervised || agent.paired.isEmpty) && SMAppService.mainApp.status != .enabled) {showSettings()}
     }
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool {
         showSettings()
@@ -137,9 +146,9 @@ struct AgentMenu: View {
             }
             Spacer()
             if a.running {
-                Button("공유 중지") { a.stop() }
+                Button("공유 중지") { UserDefaults.standard.set(true,forKey:"sharingPaused"); a.stop() }
             } else {
-                Button("공유 시작") { a.start() }.buttonStyle(.borderedProminent)
+                Button("공유 시작") { UserDefaults.standard.removeObject(forKey:"sharingPaused"); a.start() }.buttonStyle(.borderedProminent)
             }
         }
     }
@@ -280,14 +289,20 @@ struct AgentMenu: View {
             if !a.paired.isEmpty {
                 Toggle("마지막 공유 방식으로 재개 · 읽기 전용", isOn: $resumeSharing)
             }
-            Toggle("로그인 시 실행", isOn: Binding(get: { login }, set: { value in
-                do {
-                    if value { try SMAppService.mainApp.register() }
-                    else { try SMAppService.mainApp.unregister() }
-                    error = ""
-                } catch { self.error = "시스템 설정에서 로그인 항목을 확인하세요." }
-                login = SMAppService.mainApp.status == .enabled
-            }))
+            if installedRecovery {
+                Label(supervised ? "로그인 시 실행 · 비정상 종료 복구 켜짐" : "자동 복구 등록됨 · 다음 로그인부터 적용",systemImage:"arrow.clockwise.circle")
+                Text("공유 중지를 누르면 다음 시작에도 공유가 꺼져 있습니다. 자동 실행 해제는 설치 도구의 --disable을 사용하세요.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Toggle("로그인 시 실행", isOn: Binding(get: { login }, set: { value in
+                    do {
+                        if value { try SMAppService.mainApp.register() }
+                        else { try SMAppService.mainApp.unregister() }
+                        error = ""
+                    } catch { self.error = "시스템 설정에서 로그인 항목을 확인하세요." }
+                    login = SMAppService.mainApp.status == .enabled
+                }))
+            }
             if !error.isEmpty { Text(error).foregroundStyle(.orange) }
         }
     }
